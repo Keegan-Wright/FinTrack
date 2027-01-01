@@ -4,7 +4,8 @@
 <Section Title="@($"{Shared.SharedBy}'s household payday")" Caption="@Caption">
     <div class="ft-stack">
         <PaydayPeople People="@Shared.Payday.People"/>
-        <PaydayTransfers Payday="@Shared.Payday" AccountName="@Shared.AccountName"/>
+        <PaydayTransfers Payday="@Shared.Payday" AccountName="@Shared.AccountName"
+                         RestAccountName="@Shared.RestAccountName"/>
         <div class="ft-list">
             @foreach (AllocatedPaydayLine line in Shared.Payday.Lines.Where(static x => x.Given > 0))
             {

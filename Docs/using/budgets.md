@@ -21,6 +21,7 @@ Open **Budgets** from the menu and press **New budget**. A budget covers your ta
 - **Carry over what's left and any overspend.** An overspend is also taken off next month.
 
 Once FinTrack picks up your pay, a month runs from one payday to the next. Until then, months are calendar months.
+When you're paid more than a week early, the month still starts on the day your pay was due.
 
 ## Moving money between budgets
 

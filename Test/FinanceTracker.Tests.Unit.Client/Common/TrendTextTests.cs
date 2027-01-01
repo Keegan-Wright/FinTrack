@@ -15,7 +15,7 @@ public class TrendTextTests : ComponentTestBase
         // Assert
         using (Assert.Multiple())
         {
-            await Assert.That(cut.Markup).Contains("No previous period to compare");
+            await Assert.That(cut.Markup).Contains("Nothing in the previous period");
             await Assert.That(cut.FindComponents<MudIcon>()).IsEmpty();
         }
     }

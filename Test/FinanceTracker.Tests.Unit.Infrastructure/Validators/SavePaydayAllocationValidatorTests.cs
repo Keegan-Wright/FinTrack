@@ -97,6 +97,24 @@ public class SavePaydayAllocationValidatorTests : UnitTestBase
     }
 
     [Test]
+    public async Task ValidateAsync_MovingTheRestOnToTheSharedAccount_SaysToChooseAnother()
+    {
+        // Arrange
+        Guid accountId = Guid.NewGuid();
+
+        // Act
+        ValidationResult result = await _subject.ValidateAsync(new SavePaydayAllocation
+        {
+            AccountId = accountId, RestAccountId = accountId, Basis = AllocationBasis.HouseholdPay,
+            Sharing = PotSharing.Evenly, Payers = [new PaydayPayer { MemberId = Guid.NewGuid() }]
+        }, CancellationToken);
+
+        // Assert
+        await Assert.That(result.Errors.Select(static x => x.ErrorMessage))
+            .IsEquivalentTo(["Choose another account to move the rest on to"]);
+    }
+
+    [Test]
     public async Task ValidateAsync_SomeoneTwiceKeepingLessThanNothing_SaysSo()
     {
         // Arrange

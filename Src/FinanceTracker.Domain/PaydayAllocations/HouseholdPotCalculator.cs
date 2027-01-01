@@ -3,6 +3,8 @@ namespace FinanceTracker.Domain.PaydayAllocations;
 /// <summary>
 /// Shares out a household's pay. Each person pays into one shared account, the lines are filled from it by
 /// <see cref="PaydayAllocationCalculator"/>, and the money that has to move is put into as few transfers as it takes.
+/// The shared account can keep just what its own bills need and move the rest on to another account, which the other
+/// lines are then paid from.
 /// </summary>
 public static class HouseholdPotCalculator
 {
@@ -20,9 +22,11 @@ public static class HouseholdPotCalculator
     /// <param name="lines">The lines, in the order they're filled.</param>
     /// <param name="targets">What the lines can be for.</param>
     /// <param name="amountsThisMonth">Amounts set for this payday alone, by line.</param>
+    /// <param name="restAccountId">The account the rest moves on to, null when the lines are paid from the shared
+    /// account.</param>
     public static HouseholdPot Share(Guid accountId, PotSharing sharing, IReadOnlyList<PotEarner> earners,
         IReadOnlyList<AllocationLine> lines, AllocationTargets targets,
-        IReadOnlyDictionary<Guid, decimal>? amountsThisMonth = null)
+        IReadOnlyDictionary<Guid, decimal>? amountsThisMonth = null, Guid? restAccountId = null)
     {
         ArgumentNullException.ThrowIfNull(earners);
         ArgumentNullException.ThrowIfNull(lines);
@@ -49,7 +53,8 @@ public static class HouseholdPotCalculator
         List<AllocationTransfer> transfers =
         [
             .. PayingIn(accountId, shares),
-            .. PayingOut(accountId, result, targets)
+            .. MovingOn(accountId, restAccountId, result, targets),
+            .. PayingOut(accountId, restAccountId, result, targets)
         ];
 
         return new HouseholdPot(shares, result, transfers);
@@ -160,15 +165,66 @@ public static class HouseholdPotCalculator
             x.Earner.Payer.AccountId, accountId, x.PaysIn, []));
 
     /// <summary>
-    /// The transfers out of the shared account. One for each account money goes to, whichever lines it's for, and one
-    /// for each line going off FinTrack.
+    /// The transfer of everything the shared account doesn't keep on to the account the lines are paid from. None when
+    /// there's no such account or nothing to move.
     /// </summary>
     /// <param name="accountId">The shared account.</param>
+    /// <param name="restAccountId">The account the rest moves on to, null for none.</param>
     /// <param name="result">The lines filled.</param>
     /// <param name="targets">What the lines are for.</param>
-    private static List<AllocationTransfer> PayingOut(Guid accountId, AllocationResult result,
+    private static IEnumerable<AllocationTransfer> MovingOn(Guid accountId, Guid? restAccountId,
+        AllocationResult result, AllocationTargets targets)
+    {
+        if (restAccountId is not { } rest)
+        {
+            yield break;
+        }
+
+        decimal movesOn = result.Amount - result.Lines.Sum(x => KeptFor(x, accountId, targets));
+
+        if (movesOn > 0)
+        {
+            yield return new AllocationTransfer(rest, AllocationTransferKind.MoveOn, accountId, rest, movesOn, []);
+        }
+    }
+
+    /// <summary>
+    /// How much of a line's money the shared account keeps when the rest moves on. That's what its own bills need, and
+    /// all of a line sent to it.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <param name="accountId">The shared account.</param>
+    /// <param name="targets">What the lines are for.</param>
+    private static decimal KeptFor(AllocatedLine line, Guid accountId, AllocationTargets targets)
+    {
+        if (line.Line.DestinationAccountId == accountId)
+        {
+            return line.Given;
+        }
+
+        bool goesWithEachBill = line.Line.Kind == AllocationLineKind.Bills &&
+                                line.Line.Destination == AllocationDestination.StaysInAccount;
+
+        if (!goesWithEachBill)
+        {
+            return 0;
+        }
+
+        return Math.Min(line.Given, targets.BillsByAccount.GetValueOrDefault(accountId));
+    }
+
+    /// <summary>
+    /// The transfers that pay the lines, out of the account the rest moved on to or otherwise the shared account. One
+    /// for each account money goes to, whichever lines it's for, and one for each line going off FinTrack.
+    /// </summary>
+    /// <param name="accountId">The shared account.</param>
+    /// <param name="restAccountId">The account the rest moved on to, null for none.</param>
+    /// <param name="result">The lines filled.</param>
+    /// <param name="targets">What the lines are for.</param>
+    private static List<AllocationTransfer> PayingOut(Guid accountId, Guid? restAccountId, AllocationResult result,
         AllocationTargets targets)
     {
+        Guid paidFrom = restAccountId ?? accountId;
         List<AllocationTransfer> offFinTrack = [];
         List<(Guid AccountId, AllocationTransferPart Part)> toAccounts = [];
 
@@ -176,37 +232,39 @@ public static class HouseholdPotCalculator
         {
             if (line.Line.Destination == AllocationDestination.OffFinTrack)
             {
-                offFinTrack.Add(new AllocationTransfer(line.Line.Id, AllocationTransferKind.OffFinTrack, accountId,
+                offFinTrack.Add(new AllocationTransfer(line.Line.Id, AllocationTransferKind.OffFinTrack, paidFrom,
                     ToAccountId: null, line.Given, [new AllocationTransferPart(line.Line.Id, line.Given)]));
 
                 continue;
             }
 
-            toAccounts.AddRange(AccountsFor(line, accountId, targets)
+            toAccounts.AddRange(AccountsFor(line, accountId, paidFrom, targets)
                 .Select(x => (x.Key, new AllocationTransferPart(line.Line.Id, x.Value))));
         }
 
         return
         [
             .. toAccounts.GroupBy(static x => x.AccountId, static x => x.Part).Select(x => new AllocationTransfer(x.Key,
-                AllocationTransferKind.ToAccount, accountId, x.Key, x.Sum(static part => part.Amount), [.. x])),
+                AllocationTransferKind.ToAccount, paidFrom, x.Key, x.Sum(static part => part.Amount), [.. x])),
             .. offFinTrack
         ];
     }
 
     /// <summary>
-    /// The accounts a line's money leaves the shared account for, and how much to each, empty when it all stays. Bills
-    /// go to the accounts they're paid from, those paid from the shared account covered first.
+    /// The accounts a line's money is moved to, and how much to each, empty when it all stays. Bills go to the accounts
+    /// they're paid from, those paid from the shared account covered first, then those paid from the one the rest moved
+    /// on to.
     /// </summary>
     /// <param name="line">The line, not one going off FinTrack.</param>
     /// <param name="accountId">The shared account.</param>
+    /// <param name="paidFrom">The account the lines are paid from, the shared account unless the rest moved on.</param>
     /// <param name="targets">What the lines are for.</param>
-    private static Dictionary<Guid, decimal> AccountsFor(AllocatedLine line, Guid accountId,
+    private static Dictionary<Guid, decimal> AccountsFor(AllocatedLine line, Guid accountId, Guid paidFrom,
         AllocationTargets targets)
     {
         if (line.Line.DestinationAccountId is { } destination)
         {
-            if (destination == accountId)
+            if (destination == accountId || destination == paidFrom)
             {
                 return [];
             }
@@ -220,20 +278,24 @@ public static class HouseholdPotCalculator
         }
 
         Dictionary<Guid, decimal> accounts = [];
-        decimal remaining = Math.Max(line.Given - targets.BillsByAccount.GetValueOrDefault(accountId), 0);
+
+        decimal stays = targets.BillsByAccount.Where(x => x.Key == accountId || x.Key == paidFrom)
+            .Sum(static x => x.Value);
+
+        decimal remaining = Math.Max(line.Given - stays, 0);
 
         IEnumerable<KeyValuePair<Guid, decimal>> billsElsewhere = targets.BillsByAccount
-            .Where(x => x.Key != accountId)
+            .Where(x => x.Key != accountId && x.Key != paidFrom)
             .OrderByDescending(static x => x.Value)
             .ThenBy(static x => x.Key);
 
-        foreach ((Guid paidFrom, decimal due) in billsElsewhere)
+        foreach ((Guid billAccountId, decimal due) in billsElsewhere)
         {
             decimal given = Math.Min(due, remaining);
 
             if (given > 0)
             {
-                accounts[paidFrom] = given;
+                accounts[billAccountId] = given;
                 remaining -= given;
             }
         }

@@ -65,6 +65,17 @@
                     }
                 </MudSelect>
 
+                <MudSelect T="Guid?" Label="Move the rest on to" @bind-Value="_model.RestAccountId"
+                           For="@(() => _model.RestAccountId)" ToStringFunc="@RestAccountName"
+                           HelperText="@RestHelperText"
+                           Validation="@(Validator.ValidateValue(_model, nameof(SavePaydayAllocation.RestAccountId)))">
+                    <MudSelectItem T="Guid?" Value="@((Guid?)null)">@StaysPut</MudSelectItem>
+                    @foreach (PaydayAllocationChoice account in Accounts.Where(x => x.Id != _model.AccountId))
+                    {
+                        <MudSelectItem T="Guid?" Value="@account.Id">@account.Name</MudSelectItem>
+                    }
+                </MudSelect>
+
                 <MudText Typo="Typo.subtitle2" Class="mt-2">Who pays in</MudText>
                 @foreach (AllocationPayerChoice payer in _payers)
                 {
@@ -138,6 +149,11 @@
     /// </summary>
     private const string NotSeen = "An account FinTrack doesn't see";
 
+    /// <summary>
+    /// The choice for paying the lines from the shared account.
+    /// </summary>
+    private const string StaysPut = "Nowhere, it stays in the shared account";
+
     private MudForm _form = null!;
     private List<AllocationPayerChoice> _payers = [];
     private string? _payersProblem;
@@ -173,6 +189,22 @@
         PotSharing.Evenly => "The same from each person, just enough to cover your lines",
         _ => "e.g. each keeps enough for the bills in their own account"
     };
+
+    /// <summary>
+    /// What moving the rest on does, or when to.
+    /// </summary>
+    private string RestHelperText
+    {
+        get
+        {
+            if (_model.RestAccountId is null)
+            {
+                return "e.g. an account with another bank that you budget from";
+            }
+
+            return "The shared account keeps enough for its own bills. Your other lines are paid from this one";
+        }
+    }
 
     /// <summary>
     /// What the chosen basis does.
@@ -214,6 +246,7 @@
             Basis = Source.Basis,
             FixedAmount = Source.FixedAmount,
             FromAccountId = Source.FromAccountId,
+            RestAccountId = Source.RestAccountId,
             Sharing = Source.Sharing ?? PotSharing.KeepSome,
             IsShownToPayers = Source.IsShownToPayers
         };
@@ -230,6 +263,20 @@
     /// </summary>
     /// <param name="accountId">The account, null for none.</param>
     private string? FromAccountName(Guid? accountId) => Accounts.FirstOrDefault(x => x.Id == accountId)?.Name;
+
+    /// <summary>
+    /// The account the rest moves on to, as the picker shows it.
+    /// </summary>
+    /// <param name="accountId">The account, null for none.</param>
+    private string RestAccountName(Guid? accountId)
+    {
+        if (accountId is null)
+        {
+            return StaysPut;
+        }
+
+        return FromAccountName(accountId) ?? "An account no longer shared with you";
+    }
 
     /// <summary>
     /// The account someone's paid into, as the picker shows it.
@@ -253,6 +300,7 @@
         if (_model.Basis != AllocationBasis.HouseholdPay)
         {
             _model.Sharing = null;
+            _model.RestAccountId = null;
             _model.Payers = [];
             _model.IsShownToPayers = false;
 

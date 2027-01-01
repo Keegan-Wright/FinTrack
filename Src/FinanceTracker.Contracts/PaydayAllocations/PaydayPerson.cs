@@ -54,4 +54,16 @@ public class PaydayPerson
     /// </summary>
     [Description("The bills due this pay period from the account they're paid into")]
     public decimal OwnBills { get; init; }
+
+    /// <summary>
+    /// The bills making up <see cref="OwnBills"/>, the first due first.
+    /// </summary>
+    [Description("Each bill due this pay period from the account they're paid into")]
+    public List<PaydayBill> OwnBillsDue { get; init; } = [];
+
+    /// <summary>
+    /// The name of the account they're paid into, null when FinTrack doesn't see it.
+    /// </summary>
+    [Description("The name of the account they're paid into")]
+    public string? PayAccountName { get; init; }
 }

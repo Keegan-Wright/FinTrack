@@ -46,10 +46,16 @@ public sealed class PaydayAllocationTools(IPaydayAllocationService paydayAllocat
         }
 
         List<PaydayLineFound> lines = [];
+        string paidFrom = allocation.AccountName;
+
+        if (allocation.RestAccountId is not null)
+        {
+            paidFrom = allocation.RestAccountName;
+        }
 
         for (int i = 0; i < payday.Lines.Count; i++)
         {
-            lines.Add(ToFound(i + 1, payday.Lines[i], allocation.AccountName));
+            lines.Add(ToFound(i + 1, payday.Lines[i], paidFrom));
         }
 
         return new PaydayAllocationSummary(true, lines, HowToRead, link)
@@ -73,7 +79,7 @@ public sealed class PaydayAllocationTools(IPaydayAllocationService paydayAllocat
     /// </summary>
     /// <param name="position">Where it comes, from 1.</param>
     /// <param name="line">The line worked out.</param>
-    /// <param name="accountName">The account the money arrives in.</param>
+    /// <param name="accountName">The account the lines are paid from.</param>
     private static PaydayLineFound ToFound(int position, AllocatedPaydayLine line, string accountName) =>
         new(position, LineName(line), line.Kind, GoesTo(line, accountName), line.Asked, line.Given, line.Progress)
         {
@@ -107,7 +113,7 @@ public sealed class PaydayAllocationTools(IPaydayAllocationService paydayAllocat
     /// Where a line's money goes, e.g. <c>To Holiday saver</c>.
     /// </summary>
     /// <param name="line">The line worked out.</param>
-    /// <param name="accountName">The account the money arrives in.</param>
+    /// <param name="accountName">The account the lines are paid from.</param>
     private static string GoesTo(AllocatedPaydayLine line, string accountName)
     {
         if (line.Destination == AllocationDestination.OffFinTrack)
@@ -155,7 +161,7 @@ public sealed class PaydayAllocationTools(IPaydayAllocationService paydayAllocat
     }
 
     /// <summary>
-    /// The transfers still to make, e.g. <c>400 to Holiday saver</c>, null unless it's the household's pay.
+    /// The transfers still to make, e.g. <c>400 to Holiday saver from Joint</c>, null unless it's the household's pay.
     /// </summary>
     /// <param name="payday">This payday.</param>
     private static List<string>? TransfersToMake(AllocatedPayday payday)
@@ -169,8 +175,22 @@ public sealed class PaydayAllocationTools(IPaydayAllocationService paydayAllocat
         [
             .. payday.Transfers.Where(static x => x.Progress == AllocationLineProgress.Waiting).Select(static x =>
                 string.Create(CultureInfo.InvariantCulture,
-                    $"{x.Amount - x.Moved} to {x.ToAccountName ?? "somewhere off FinTrack"}"))
+                    $"{x.Amount - x.Moved} to {x.ToAccountName ?? "somewhere off FinTrack"}{From(x)}"))
         ];
+    }
+
+    /// <summary>
+    /// The account a transfer leaves, e.g. <c> from Joint</c>, nothing when FinTrack doesn't see it.
+    /// </summary>
+    /// <param name="transfer">The transfer.</param>
+    private static string From(PaydayTransfer transfer)
+    {
+        if (string.IsNullOrEmpty(transfer.FromAccountName))
+        {
+            return string.Empty;
+        }
+
+        return $" from {transfer.FromAccountName}";
     }
 
     /// <summary>

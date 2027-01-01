@@ -1,7 +1,7 @@
 @* The change against the previous period, with an arrow, coloured by whether the change is good. *@
 @if (Value is null)
 {
-    <span class="mud-text-secondary">No previous period to compare</span>
+    <span class="mud-text-secondary">Nothing in the previous period</span>
 }
 else
 {
@@ -16,7 +16,7 @@ else
 @code {
 
     /// <summary>
-    /// The change as a fraction, e.g. 0.12 for 12% up, null when there's nothing to compare against.
+    /// The change as a fraction, e.g. 0.12 for 12% up, null when the previous period had nothing.
     /// </summary>
     [Parameter, EditorRequired] public decimal? Value { get; set; }
 

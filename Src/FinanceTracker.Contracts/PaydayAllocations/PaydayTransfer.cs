@@ -68,7 +68,7 @@ public class PaydayTransfer
     public decimal Moved { get; init; }
 
     /// <summary>
-    /// What it's for, empty for someone paying in.
+    /// What it's for, empty for someone paying in or the rest moving on.
     /// </summary>
     [Description("What it's for")]
     public List<PaydayTransferPart> For { get; init; } = [];

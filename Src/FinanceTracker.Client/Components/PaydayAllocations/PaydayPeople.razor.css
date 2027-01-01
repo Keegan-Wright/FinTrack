@@ -3,3 +3,10 @@
 .ft-payday-person__pays ::deep .mud-typography-caption {
     display: block;
 }
+
+.ft-payday-person__bills {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+}

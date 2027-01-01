@@ -111,6 +111,24 @@ public class AllocationSourceDialogTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Save_HouseholdsPayMovingTheRestOn_ReturnsWhereTo()
+    {
+        // Arrange
+        await OpenAsync();
+        await ChooseAsync("The account it arrives in", "Holiday saver");
+        await ChooseAsync("What's shared out", "My household's pay");
+        await ChooseAsync("Move the rest on to", "Current account");
+
+        // Act
+        Button("OK").Click();
+        DialogResult? result = await _dialog.Result.WaitAsync(TestTimeouts.Wait);
+
+        // Assert
+        SavePaydayAllocation source = (SavePaydayAllocation)result!.Data!;
+        await Assert.That(source.RestAccountId).IsEqualTo(YourPaydayAllocationsTests.AccountId);
+    }
+
+    [Test]
     public async Task Save_HouseholdsPayWithNobodyChosen_StaysOpenAndSaysSo()
     {
         // Arrange

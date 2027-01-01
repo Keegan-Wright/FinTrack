@@ -1,4 +1,5 @@
 using FinanceTracker.Domain.Household;
+using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Generated.Attributes;
 using FinanceTracker.Generated.Enums;
@@ -33,8 +34,12 @@ public class PaySyncService : ServiceBase<PaySyncService>, IPaySyncService
         await using FinanceTrackerContext context =
             await FinanceTrackerContextFactory.CreateDbContextAsync(cancellationToken);
 
-        IReadOnlyList<DetectedPay> detected =
-            await PayTransactions.DetectAsync(context, UserId, _timeProvider, cancellationToken);
+        List<BankTransaction> transactions =
+            await PayTransactions.LoadAsync(context, UserId, _timeProvider, cancellationToken);
+
+        DateOnly today = _timeProvider.Today;
+        TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+        IReadOnlyList<DetectedPay> detected = PayDetector.Detect(transactions, timeZone, today);
 
         PaySchedule? schedule = await context.PaySchedules.OwnedBy(UserId).SingleOrDefaultAsync(cancellationToken);
 
@@ -56,7 +61,10 @@ public class PaySyncService : ServiceBase<PaySyncService>, IPaySyncService
         }
         else
         {
-            schedule.Update(detected);
+            IReadOnlyList<ReceivedPay> received =
+                PayDetector.ReceivedFrom(transactions, schedule.AccountId, schedule.Key, timeZone);
+
+            schedule.Update(detected, received, today);
         }
 
         // The user's own income follows their pay until they give one themselves

@@ -17,6 +17,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using DomainBill = FinanceTracker.Domain.Bills.Bill;
+using DomainBillFrequency = FinanceTracker.Domain.Bills.BillFrequency;
+using DomainBillSource = FinanceTracker.Domain.Bills.BillSource;
 using DomainHouseholdMember = FinanceTracker.Domain.Household.HouseholdMember;
 
 namespace FinanceTracker.Tests.Unit.Infrastructure.Services.HouseholdMembers;
@@ -205,8 +207,9 @@ public class JustMeBelongingTests : InfrastructureTestBase
 
     private static DomainBill Bill(Guid userId, Guid accountId, string name, Guid? belongsTo)
     {
-        DomainBill bill = new BillFaker(userId, accountId).Generate();
-        bill.Rename(name);
+        DomainBill bill = new(userId, accountId, name, name, DomainBillFrequency.Monthly, 30m,
+            DateOnly.FromDateTime(Now), DomainBillSource.Manual);
+
         bill.BelongTo(belongsTo);
 
         return bill;

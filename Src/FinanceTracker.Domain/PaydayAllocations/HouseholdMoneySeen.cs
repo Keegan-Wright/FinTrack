@@ -1,8 +1,8 @@
 namespace FinanceTracker.Domain.PaydayAllocations;
 
 /// <summary>
-/// The money seen going into and out of a household's shared account during a pay period, taken by each transfer in
-/// turn.
+/// The money seen going into a household's shared account, and out of the accounts its payday is shared out from,
+/// during a pay period. Taken by each transfer in turn.
 /// </summary>
 internal sealed class HouseholdMoneySeen
 {
@@ -31,7 +31,7 @@ internal sealed class HouseholdMoneySeen
         return transfer.Kind switch
         {
             AllocationTransferKind.PayIn => TakeIn(transfer),
-            AllocationTransferKind.ToAccount => TakeOut(transfer),
+            AllocationTransferKind.ToAccount or AllocationTransferKind.MoveOn => TakeOut(transfer),
             _ => TakePayment(transfer)
         };
     }
@@ -74,7 +74,8 @@ internal sealed class HouseholdMoneySeen
         {
             AllocationMoneyOut money = _moneyOut[i];
 
-            if (money.Amount <= 0 || money.ToAccountId is null || money.ToAccountId != transfer.ToAccountId)
+            if (money.Amount <= 0 || money.ToAccountId is null || money.ToAccountId != transfer.ToAccountId ||
+                !LeftFrom(money, transfer))
             {
                 continue;
             }
@@ -94,7 +95,7 @@ internal sealed class HouseholdMoneySeen
     private HouseholdMoneyTaken TakePayment(AllocationTransfer transfer)
     {
         AllocationMoneyOut? payment =
-            _moneyOut.Find(x => x.ToAccountId is null && x.Amount == transfer.Amount);
+            _moneyOut.Find(x => x.ToAccountId is null && x.Amount == transfer.Amount && LeftFrom(x, transfer));
 
         if (payment is null)
         {
@@ -105,4 +106,12 @@ internal sealed class HouseholdMoneySeen
 
         return new HouseholdMoneyTaken(payment.Amount, payment.TransactionId, payment.On);
     }
+
+    /// <summary>
+    /// Whether <paramref name="money"/> left the account <paramref name="transfer"/> does.
+    /// </summary>
+    /// <param name="money">The money that left.</param>
+    /// <param name="transfer">The transfer.</param>
+    private static bool LeftFrom(AllocationMoneyOut money, AllocationTransfer transfer) =>
+        money.FromAccountId is null || money.FromAccountId == transfer.FromAccountId;
 }

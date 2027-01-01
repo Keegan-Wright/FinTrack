@@ -43,6 +43,10 @@ public class SavePaydayAllocationValidator : AbstractValidator<SavePaydayAllocat
             .IsInEnum().WithMessage("Choose how you share your costs")
             .When(static x => x.Basis == AllocationBasis.HouseholdPay);
 
+        RuleFor(x => x.RestAccountId)
+            .NotEqual(x => x.AccountId).WithMessage("Choose another account to move the rest on to")
+            .When(static x => x.Basis == AllocationBasis.HouseholdPay && x.RestAccountId is not null);
+
         RuleFor(x => x.Payers)
             .NotEmpty().WithMessage("Choose who pays in")
             .Must(static x => x.DistinctBy(static payer => payer.MemberId).Count() == x.Count)

@@ -13,6 +13,7 @@ public class HouseholdPotCalculatorTests
     private static readonly Guid AlexsAccount = Guid.NewGuid();
     private static readonly Guid Saver = Guid.NewGuid();
     private static readonly Guid Card = Guid.NewGuid();
+    private static readonly Guid Spending = Guid.NewGuid();
     private static readonly Guid Alex = Guid.NewGuid();
     private static readonly Guid Sam = Guid.NewGuid();
 
@@ -185,6 +186,70 @@ public class HouseholdPotCalculatorTests
             await Assert.That(pot.Transfers).IsEmpty();
         }
     }
+
+    [Test]
+    public async Task Share_MovingTheRestOn_KeepsItsBillsAndPaysTheLinesFromTheOther()
+    {
+        // Arrange
+        AllocationLine pension = Fixed(600m) with { Destination = AllocationDestination.OffFinTrack };
+
+        // Act, 800 of bills are paid from the shared account and 200 from the card
+        HouseholdPot pot = ShareMovingOn(Bills(), Fixed(400m, Saver), pension, Fixed(100m, Spending), Fixed(50m));
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(pot.Transfers.Where(static x => x.Kind != AllocationTransferKind.PayIn)
+                .Select(static x => (x.Kind, x.FromAccountId, x.ToAccountId, x.Amount))).IsEquivalentTo(
+            [
+                (AllocationTransferKind.MoveOn, (Guid?)Shared, (Guid?)Spending, 4_200m),
+                (AllocationTransferKind.ToAccount, Spending, Card, 200m),
+                (AllocationTransferKind.ToAccount, Spending, Saver, 400m),
+                (AllocationTransferKind.OffFinTrack, Spending, null, 600m)
+            ], CollectionOrdering.Matching);
+        }
+    }
+
+    [Test]
+    public async Task Share_MovingTheRestOn_ALineSentToTheSharedAccountStaysThere()
+    {
+        // Act
+        HouseholdPot pot = ShareMovingOn(Bills(), Fixed(300m, Shared));
+
+        // Assert
+        AllocationTransfer movesOn = pot.Transfers.Single(static x => x.Kind == AllocationTransferKind.MoveOn);
+        await Assert.That(movesOn.Amount).IsEqualTo(3_900m);
+    }
+
+    [Test]
+    public async Task Share_MovingTheRestOn_BillsPaidFromTheOtherStayInIt()
+    {
+        // Act
+        HouseholdPot pot = HouseholdPotCalculator.Share(Shared, PotSharing.KeepSome, Earners(), [Bills()], Targets(),
+            restAccountId: Card);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(pot.Transfers.Any(static x => x.Kind == AllocationTransferKind.ToAccount)).IsFalse();
+            await Assert.That(pot.Transfers.Single(static x => x.Id == Card).Amount).IsEqualTo(4_200m);
+        }
+    }
+
+    [Test]
+    public async Task Share_OnlyEnoughForTheSharedAccountsBills_MovesNothingOn()
+    {
+        // Act
+        HouseholdPot pot = HouseholdPotCalculator.Share(Shared, PotSharing.KeepSome,
+            Earners(alexIncome: 700m, samIncome: 0m), [Bills()], Targets(), restAccountId: Spending);
+
+        // Assert
+        await Assert.That(pot.Transfers.All(static x => x.Kind == AllocationTransferKind.PayIn)).IsTrue();
+    }
+
+    private static HouseholdPot ShareMovingOn(params AllocationLine[] lines) =>
+        HouseholdPotCalculator.Share(Shared, PotSharing.KeepSome, Earners(), lines, Targets(),
+            restAccountId: Spending);
 
     private static async Task AssertPaysInAsync(HouseholdPot pot, params decimal[] expected) =>
         await Assert.That(pot.Shares.Select(static x => x.PaysIn))

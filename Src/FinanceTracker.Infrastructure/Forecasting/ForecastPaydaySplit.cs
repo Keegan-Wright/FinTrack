@@ -102,7 +102,8 @@ internal static class ForecastPaydaySplit
     {
         if (transfer.Kind != PaydayTransferKind.PayIn)
         {
-            return new ForecastItem(on, allocation.AccountId, -amount, transfer.ToAccountName ?? NameOf(transfer),
+            return new ForecastItem(on, transfer.FromAccountId ?? allocation.AccountId, -amount,
+                transfer.ToAccountName ?? NameOf(transfer),
                 ForecastItemKind.PaydaySplit, transfer.ToAccountId);
         }
 

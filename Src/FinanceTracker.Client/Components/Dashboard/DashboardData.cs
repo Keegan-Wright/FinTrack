@@ -50,7 +50,8 @@ public sealed record DashboardData
     public SpentInTimePeriod? Spent { get; init; }
 
     /// <summary>
-    /// Money in and out change against the previous range of the same length, null without a previous range.
+    /// Money in and out change against the previous range, null when it had none. See
+    /// <see cref="DashboardRange.ComparedWith"/>.
     /// </summary>
     public decimal? TrendIn { get; init; }
 

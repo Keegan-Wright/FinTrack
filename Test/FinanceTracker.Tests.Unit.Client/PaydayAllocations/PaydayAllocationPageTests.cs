@@ -132,6 +132,59 @@ public class PaydayAllocationPageTests : ComponentTestBase
     }
 
     [Test]
+    public async Task Render_MovingTheRestOn_SaysWhichAccountEachGroupLeaves()
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
+            .Returns(YourPaydayAllocationsTests.HouseholdMovingOn());
+
+        // Act
+        IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+
+        // Assert
+        List<string> staying = cut.FindAll(".ft-payday-transfers__stays")
+            .Select(static x => x.TextContent.Trim()).ToList();
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(cut.Markup).Contains("From Joint to Spending");
+            await Assert.That(cut.Markup).Contains("From Spending to Example Bank");
+            await Assert.That(staying.Count).IsEqualTo(2);
+            await Assert.That(staying[0]).Contains("£1,000.00");
+            await Assert.That(staying[1]).Contains("£3,050.00");
+            await Assert.That(cut.FindAll(".ft-allocation-line")[1].TextContent).Contains("Stays in Spending");
+        }
+    }
+
+    [Test]
+    public async Task OwnBills_Opened_ListsEachWithTheAccountNamed()
+    {
+        // Arrange
+        using CultureScope culture = new();
+
+        _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>())
+            .Returns(YourPaydayAllocationsTests.Household());
+
+        IRenderedComponent<PaydayAllocationPage> cut = RenderPage();
+        bool listedBefore = cut.Markup.Contains("Phone", StringComparison.Ordinal);
+
+        // Act
+        await cut.InvokeAsync(() =>
+            cut.FindAll("button").Single(static x => x.TextContent.Trim() == "2 bills").Click());
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(listedBefore).IsFalse();
+            await Assert.That(cut.Markup).Contains("£600.00 of bills due from Current");
+            await Assert.That(cut.Find(".ft-payday-person__bills").TextContent).Contains("Phone, due 3 Nov");
+            await Assert.That(cut.FindAll(".ft-payday-person__bills li")).Count().IsEqualTo(2);
+        }
+    }
+
+    [Test]
     public async Task TickTransfer_SendsItDone()
     {
         // Arrange

@@ -57,6 +57,19 @@ public class YourPaydayAllocation
     public string FromAccountName { get; init; } = string.Empty;
 
     /// <summary>
+    /// The account everything but what the shared account's own bills need moves on to, and the other lines are paid
+    /// from, for <see cref="AllocationBasis.HouseholdPay"/>. Null when the lines are paid from the shared account.
+    /// </summary>
+    [Description("The account the rest moves on to after the shared account, only for the household's pay")]
+    public Guid? RestAccountId { get; init; }
+
+    /// <summary>
+    /// The name of the account the rest moves on to, empty when there's none or it's gone.
+    /// </summary>
+    [Description("The name of the account the rest moves on to, empty when there's none or it's gone")]
+    public string RestAccountName { get; init; } = string.Empty;
+
+    /// <summary>
     /// How the household shares its costs, for <see cref="AllocationBasis.HouseholdPay"/>.
     /// </summary>
     [Description("How the household shares its costs, only for the household's pay")]

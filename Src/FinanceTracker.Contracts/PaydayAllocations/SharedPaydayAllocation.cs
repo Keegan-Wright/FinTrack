@@ -21,6 +21,12 @@ public class SharedPaydayAllocation
     public string AccountName { get; init; } = string.Empty;
 
     /// <summary>
+    /// The account the rest moves on to, empty when there's none.
+    /// </summary>
+    [Description("The name of the account the rest moves on to, empty when there's none")]
+    public string RestAccountName { get; init; } = string.Empty;
+
+    /// <summary>
     /// This payday.
     /// </summary>
     [Description("This payday")]

@@ -69,7 +69,14 @@ public static class PaydayAllocationText
             case AllocationBasis.MovedIn:
                 return $"Money moved into {account} from {FromAccountName(allocation)} this pay period";
             case AllocationBasis.HouseholdPay:
-                return $"Your household's pay into {account}, {SharingSummary(allocation.Sharing)}";
+                string then = string.Empty;
+
+                if (allocation.RestAccountId is not null)
+                {
+                    then = $" then on to {LinesAccountName(allocation)}";
+                }
+
+                return $"Your household's pay into {account}{then}, {SharingSummary(allocation.Sharing)}";
             default:
                 return $"Your pay into {account}";
         }
@@ -137,7 +144,8 @@ public static class PaydayAllocationText
             return null;
         }
 
-        string bills = $"{CurrencyFormatter.Format(person.OwnBills)} of bills due from their own account";
+        string account = person.PayAccountName ?? "their own account";
+        string bills = $"{CurrencyFormatter.Format(person.OwnBills)} of bills due from {account}";
 
         if (person.OwnBills > person.Keeps)
         {
@@ -145,6 +153,20 @@ public static class PaydayAllocationText
         }
 
         return bills;
+    }
+
+    /// <summary>
+    /// How many bills there are, e.g. <c>1 bill</c> or <c>4 bills</c>.
+    /// </summary>
+    /// <param name="count">How many.</param>
+    public static string BillCount(int count)
+    {
+        if (count == 1)
+        {
+            return "1 bill";
+        }
+
+        return $"{count} bills";
     }
 
     /// <summary>
@@ -160,6 +182,7 @@ public static class PaydayAllocationText
             case PaydayTransferKind.PayIn:
                 return $"{transfer.PersonName} pays in";
             case PaydayTransferKind.ToAccount:
+            case PaydayTransferKind.MoveOn:
                 return transfer.ToAccountName ?? "An account that's gone";
             default:
                 return transfer.For.Count == 0 ? "Off FinTrack" : PartName(transfer.For[0]);
@@ -178,6 +201,11 @@ public static class PaydayAllocationText
         if (transfer.Kind == PaydayTransferKind.PayIn)
         {
             return $"From {transfer.FromAccountName ?? "an account FinTrack doesn't see"}";
+        }
+
+        if (transfer.Kind == PaydayTransferKind.MoveOn)
+        {
+            return $"Everything {transfer.FromAccountName ?? "the shared account"} doesn't keep";
         }
 
         if (transfer.Kind == PaydayTransferKind.OffFinTrack || transfer.For.Count == 0)
@@ -225,9 +253,37 @@ public static class PaydayAllocationText
     {
         ArgumentNullException.ThrowIfNull(payday);
 
-        return payday.Amount - payday.Transfers.Where(static x => x.Kind != PaydayTransferKind.PayIn)
-            .Sum(static x => x.Amount);
+        if (payday.Transfers.Find(static x => x.Kind == PaydayTransferKind.MoveOn) is { } movesOn)
+        {
+            return payday.Amount - movesOn.Amount;
+        }
+
+        return payday.Amount - PaidToLines(payday);
     }
+
+    /// <summary>
+    /// What stays in the account the rest moves on to once every transfer out of it is made, 0 when nothing moves on.
+    /// </summary>
+    /// <param name="payday">This payday worked out.</param>
+    public static decimal StaysInRestAccount(AllocatedPayday payday)
+    {
+        ArgumentNullException.ThrowIfNull(payday);
+
+        if (payday.Transfers.Find(static x => x.Kind == PaydayTransferKind.MoveOn) is not { } movesOn)
+        {
+            return 0;
+        }
+
+        return movesOn.Amount - PaidToLines(payday);
+    }
+
+    /// <summary>
+    /// What the transfers that pay the lines come to, leaving out those that bring the money together first.
+    /// </summary>
+    /// <param name="payday">This payday worked out.</param>
+    private static decimal PaidToLines(AllocatedPayday payday) => payday.Transfers
+        .Where(static x => x.Kind is PaydayTransferKind.ToAccount or PaydayTransferKind.OffFinTrack)
+        .Sum(static x => x.Amount);
 
     /// <summary>
     /// The account the money arrives in, saying so when it's gone.
@@ -243,6 +299,28 @@ public static class PaydayAllocationText
         }
 
         return allocation.AccountName;
+    }
+
+    /// <summary>
+    /// The account the lines are paid from, saying so when it's gone. That's the one the rest moves on to when there is
+    /// one, otherwise the one the money arrives in.
+    /// </summary>
+    /// <param name="allocation">The allocation.</param>
+    public static string LinesAccountName(YourPaydayAllocation allocation)
+    {
+        ArgumentNullException.ThrowIfNull(allocation);
+
+        if (allocation.RestAccountId is null)
+        {
+            return AccountName(allocation);
+        }
+
+        if (string.IsNullOrEmpty(allocation.RestAccountName))
+        {
+            return "an account that's gone";
+        }
+
+        return allocation.RestAccountName;
     }
 
     /// <summary>

@@ -36,4 +36,10 @@ public class YourPay
     /// </summary>
     [Description("The period today is in")]
     public required PayPeriod CurrentPeriod { get; init; }
+
+    /// <summary>
+    /// The period before <see cref="CurrentPeriod"/>.
+    /// </summary>
+    [Description("The period before the one today is in")]
+    public required PayPeriod PreviousPeriod { get; init; }
 }

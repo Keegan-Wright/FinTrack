@@ -104,7 +104,10 @@ public class PaydayAllocationToolsTests : AiToolTestBase
                 People = [new PaydayPerson { Name = "Alex", Income = 3_000m, PaysIn = 2_450m }],
                 Transfers =
                 [
-                    new PaydayTransfer { ToAccountName = "Holiday saver", Amount = 400m, Moved = 100m },
+                    new PaydayTransfer
+                    {
+                        FromAccountName = "Joint", ToAccountName = "Holiday saver", Amount = 400m, Moved = 100m
+                    },
                     new PaydayTransfer { ToAccountName = "Joint", Progress = AllocationLineProgress.Seen }
                 ]
             }
@@ -122,7 +125,7 @@ public class PaydayAllocationToolsTests : AiToolTestBase
             await Assert.That(allocation.GetProperty("transfersToMake").GetArrayLength()).IsEqualTo(1);
 
             await Assert.That(allocation.GetProperty("transfersToMake")[0].GetString())
-                .IsEqualTo("300 to Holiday saver");
+                .IsEqualTo("300 to Holiday saver from Joint");
         }
     }
 }

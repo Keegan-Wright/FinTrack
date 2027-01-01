@@ -76,6 +76,14 @@
                 </MudAlert>
             }
 
+            @if (Allocation is { RestAccountId: not null, RestAccountName.Length: 0 })
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true">
+                    The account the rest moves on to is gone, disconnected or no longer shared. Choose another with
+                    Where it comes from.
+                </MudAlert>
+            }
+
             @if (Household is { } household)
             {
                 <Section Title="Who pays in" Caption="@($"Into {PaydayAllocationText.AccountName(Allocation)}")">
@@ -84,6 +92,7 @@
 
                 <Section Title="Where it needs to go" Caption="@PaydayAllocationText.ToMove(household)">
                     <PaydayTransfers Payday="@household" AccountName="@PaydayAllocationText.AccountName(Allocation)"
+                                     RestAccountName="@RestAccountName"
                                      OnTick="@(tick => TickTransferAsync(tick.TransferId, tick.IsDone))"/>
                 </Section>
             }
@@ -167,6 +176,22 @@
             }
 
             return null;
+        }
+    }
+
+    /// <summary>
+    /// The account the rest of the household's pay moves on to, null when it stays in the shared account.
+    /// </summary>
+    private string? RestAccountName
+    {
+        get
+        {
+            if (Allocation?.RestAccountId is null)
+            {
+                return null;
+            }
+
+            return PaydayAllocationText.LinesAccountName(Allocation);
         }
     }
 
@@ -332,7 +357,7 @@
 
             PaydayAllocationLine line = new() { Kind = AllocationLineKind.Budget, TargetId = budget.Id };
 
-            if (budget.AccountId is { } accountId && accountId != source.AccountId &&
+            if (budget.AccountId is { } accountId && accountId != (source.RestAccountId ?? source.AccountId) &&
                 Choices.Accounts.Exists(x => x.Id == accountId))
             {
                 line.Destination = AllocationDestination.Account;
@@ -585,6 +610,7 @@
         Basis = Allocation?.Basis ?? AllocationBasis.Pay,
         FixedAmount = Allocation?.FixedAmount,
         FromAccountId = Allocation?.FromAccountId,
+        RestAccountId = Allocation?.RestAccountId,
         Sharing = Allocation?.Sharing,
         Payers = Allocation?.Payers ?? [],
         IsShownToPayers = Allocation?.IsShownToPayers ?? false,
@@ -629,8 +655,8 @@
         {
             { x => x.Line, line },
             { x => x.Choices, Choices ?? new PaydayAllocationChoices() },
-            { x => x.AccountId, Allocation?.AccountId ?? Guid.Empty },
-            { x => x.AccountName, PaydayAllocationText.AccountName(Allocation!) },
+            { x => x.AccountId, Allocation?.RestAccountId ?? Allocation?.AccountId ?? Guid.Empty },
+            { x => x.AccountName, PaydayAllocationText.LinesAccountName(Allocation!) },
             { x => x.CanTakeWhatsLeft, !otherTakesWhatsLeft }
         };
 

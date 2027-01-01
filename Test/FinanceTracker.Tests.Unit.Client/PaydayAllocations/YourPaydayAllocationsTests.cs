@@ -102,7 +102,12 @@ internal static class YourPaydayAllocationsTests
                 new PaydayPerson
                 {
                     MemberId = AlexId, Name = "Alex", IsYou = true, Income = 3_000m, PaysIn = 2_450m, Keeps = 550m,
-                    OwnBills = 600m
+                    OwnBills = 600m, PayAccountName = "Current",
+                    OwnBillsDue =
+                    [
+                        new PaydayBill { Name = "Phone", Due = new DateOnly(2026, 11, 3), Amount = 200m },
+                        new PaydayBill { Name = "Car", Due = new DateOnly(2026, 11, 20), Amount = 400m }
+                    ]
                 },
                 new PaydayPerson { MemberId = SamId, Name = "Sam", Income = 2_000m, PaysIn = 2_000m }
             ],
@@ -131,6 +136,53 @@ internal static class YourPaydayAllocationsTests
             ]
         }
     };
+
+    /// <summary>
+    /// The household's pay with £3,450 moving on from Joint to Spending, and Food paid from there.
+    /// </summary>
+    public static YourPaydayAllocation HouseholdMovingOn()
+    {
+        YourPaydayAllocation household = Household();
+        AllocatedPayday payday = household.Payday!;
+        Guid spendingId = Guid.NewGuid();
+
+        return new YourPaydayAllocation
+        {
+            IsSetUp = true,
+            AccountId = household.AccountId,
+            AccountName = household.AccountName,
+            Basis = household.Basis,
+            Sharing = household.Sharing,
+            Payers = household.Payers,
+            RestAccountId = spendingId,
+            RestAccountName = "Spending",
+            Lines =
+            [
+                household.Lines[0],
+                new PaydayAllocationLine { Id = RestLineId, Kind = AllocationLineKind.YearlyCosts }
+            ],
+            Payday = new AllocatedPayday
+            {
+                PayDay = payday.PayDay,
+                NextPayDay = payday.NextPayDay,
+                Amount = payday.Amount,
+                Left = payday.Left,
+                People = payday.People,
+                Lines = payday.Lines,
+                Transfers =
+                [
+                    payday.Transfers[0],
+                    payday.Transfers[1],
+                    new PaydayTransfer
+                    {
+                        Id = spendingId, Kind = PaydayTransferKind.MoveOn, FromAccountName = household.AccountName,
+                        ToAccountId = spendingId, ToAccountName = "Spending", Amount = 3_450m
+                    },
+                    payday.Transfers[2]
+                ]
+            }
+        };
+    }
 
     /// <summary>
     /// The same lines, suggested rather than set up.

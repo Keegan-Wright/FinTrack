@@ -61,14 +61,14 @@ public static class AllocationLineNames
             return "To the accounts they're paid from";
         }
 
-        string arrivesIn = "the account it arrives in";
+        string paidFrom = "the account it arrives in";
 
-        if (allocation is { AccountName.Length: > 0 })
+        if (allocation.RestAccountId is not null || allocation is { AccountName.Length: > 0 })
         {
-            arrivesIn = allocation.AccountName;
+            paidFrom = PaydayAllocationText.LinesAccountName(allocation);
         }
 
-        string destination = PaydayAllocationText.Destination(line.Destination, accountName, arrivesIn);
+        string destination = PaydayAllocationText.Destination(line.Destination, accountName, paidFrom);
 
         if (line.Kind != AllocationLineKind.Elsewhere || line.TargetId is not { } assetId)
         {

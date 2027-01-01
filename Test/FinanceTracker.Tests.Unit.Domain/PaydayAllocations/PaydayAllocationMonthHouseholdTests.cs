@@ -45,6 +45,33 @@ public class PaydayAllocationMonthHouseholdTests
     }
 
     [Test]
+    public async Task Refresh_RestMovedOn_OnlyCountsMoneyLeavingTheRightAccount()
+    {
+        // Arrange, everything moves on as there are no bills, and the rent is paid from the second account
+        Guid spending = Guid.NewGuid();
+
+        HouseholdPot pot = HouseholdPotCalculator.Share(Shared, PotSharing.KeepSome,
+            [new PotEarner(new AllocationPayer(Alex, AlexsAccount, 0m), "Alex", 1_000m, IsExpected: false)],
+            [Rent], AllocationTargets.None, restAccountId: spending);
+
+        AllocationMoneyOut wrongAccount = Out(200m, 3, null) with { FromAccountId = Shared };
+
+        // Act
+        _month.Refresh(pot, [], [Out(1_000m, 2, spending) with { FromAccountId = Shared }, wrongAccount]);
+        AllocationLineProgress paidFromTheWrongOne = Transfer(Rent.Id).Progress;
+        _month.Refresh(pot, [], [wrongAccount, Out(200m, 4, null) with { FromAccountId = spending }]);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(paidFromTheWrongOne).IsEqualTo(AllocationLineProgress.Waiting);
+            await Assert.That(Transfer(Rent.Id).Progress).IsEqualTo(AllocationLineProgress.Seen);
+            await Assert.That(Transfer(Rent.Id).DoneOn).IsEqualTo(new DateOnly(2026, 11, 4));
+            await Assert.That(Transfer(spending).Progress).IsEqualTo(AllocationLineProgress.Waiting);
+        }
+    }
+
+    [Test]
     public async Task Refresh_OnlySomeMoved_WaitsAndSaysHowMuch()
     {
         // Act

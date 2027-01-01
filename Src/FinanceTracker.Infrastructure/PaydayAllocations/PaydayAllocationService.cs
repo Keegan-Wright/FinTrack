@@ -299,6 +299,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
             List<Guid> accountIds =
             [
                 allocation.AccountId,
+                .. new[] { allocation.RestAccountId }.OfType<Guid>(),
                 .. month.Transfers.SelectMany(static x => new[] { x.FromAccountId, x.ToAccountId }).OfType<Guid>(),
                 .. month.Lines.Select(static x => x.DestinationAccountId).OfType<Guid>()
             ];
@@ -310,6 +311,8 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
             {
                 SharedBy = names.GetValueOrDefault(allocation.UserId, string.Empty),
                 AccountName = accounts.GetValueOrDefault(allocation.AccountId)?.Name ?? string.Empty,
+                RestAccountName = accounts.GetValueOrDefault(allocation.RestAccountId ?? Guid.Empty)?.Name ??
+                                  string.Empty,
                 Payday = PaydayAllocationMapper.ToShared(month, accounts, you)
             });
         }
@@ -358,7 +361,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         if (allocation.Basis == ContractBasis.HouseholdPay)
         {
             return new PaydayAllocation(UserId, allocation.AccountId, SharingOf(allocation),
-                allocation.Payers.Select(PaydayAllocationMapper.ToDomain));
+                allocation.Payers.Select(PaydayAllocationMapper.ToDomain), allocation.RestAccountId);
         }
 
         return new PaydayAllocation(UserId, allocation.AccountId, (AllocationBasis)allocation.Basis,
@@ -375,7 +378,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         if (allocation.Basis == ContractBasis.HouseholdPay)
         {
             saved.ShareHouseholdPay(allocation.AccountId, SharingOf(allocation),
-                allocation.Payers.Select(PaydayAllocationMapper.ToDomain));
+                allocation.Payers.Select(PaydayAllocationMapper.ToDomain), allocation.RestAccountId);
 
             return;
         }
@@ -445,18 +448,18 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
     }
 
     /// <summary>
-    /// The name of the account an allocation's money is moved in from, empty when there's none or it's gone.
+    /// The name of an account an allocation may have, empty when there's none or it's gone.
     /// </summary>
-    /// <param name="allocation">The allocation.</param>
+    /// <param name="accountId">The account, null for none.</param>
     /// <param name="accountNames">The accounts the user sees by name.</param>
-    private static string FromAccountName(PaydayAllocation allocation, Dictionary<Guid, string> accountNames)
+    private static string NameOf(Guid? accountId, Dictionary<Guid, string> accountNames)
     {
-        if (allocation.FromAccountId is not { } from)
+        if (accountId is not { } id)
         {
             return string.Empty;
         }
 
-        return accountNames.GetValueOrDefault(from, string.Empty);
+        return accountNames.GetValueOrDefault(id, string.Empty);
     }
 
     /// <summary>
@@ -489,6 +492,11 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
         if (allocation.FromAccountId is { } from && !view.Contains(from))
         {
             throw new NotFoundException("You have no account with that id to move money in from");
+        }
+
+        if (allocation.RestAccountId is { } rest && !view.Contains(rest))
+        {
+            throw new NotFoundException("You have no account with that id to move the rest on to");
         }
 
         await EnsurePayersAsync(context, allocation, saved, view, cancellationToken);
@@ -709,7 +717,7 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
             accounts = accounts.ToDictionary(static x => x.Key,
                 x => x.Value with { Name = accountNames.GetValueOrDefault(x.Key, x.Value.Name) });
 
-            people = [.. household.Pot.Shares.Select(x => PaydayAllocationMapper.ToContract(x, household))];
+            people = [.. household.Pot.Shares.Select(x => PaydayAllocationMapper.ToContract(x, household, accounts))];
 
             transfers =
             [
@@ -727,7 +735,9 @@ public class PaydayAllocationService : ServiceBase<PaydayAllocationService>, IPa
             Basis = (ContractBasis)allocation.Basis,
             FixedAmount = allocation.FixedAmount,
             FromAccountId = allocation.FromAccountId,
-            FromAccountName = FromAccountName(allocation, accountNames),
+            FromAccountName = NameOf(allocation.FromAccountId, accountNames),
+            RestAccountId = allocation.RestAccountId,
+            RestAccountName = NameOf(allocation.RestAccountId, accountNames),
             Sharing = (Contracts.PaydayAllocations.PotSharing?)allocation.Sharing,
             Payers = [.. allocation.Payers.Select(PaydayAllocationMapper.ToContract)],
             IsShownToPayers = allocation.IsShownToPayers,

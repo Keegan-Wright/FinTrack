@@ -108,6 +108,45 @@ public class ForecastPaydaySplitTests
     };
 
     [Test]
+    public async Task Items_HouseholdPayMovingTheRestOn_TakesEachFromTheAccountItLeaves()
+    {
+        // Arrange
+        Guid spendingId = Guid.NewGuid();
+
+        YourPaydayAllocation allocation = new()
+        {
+            IsSetUp = true,
+            AccountId = AccountId,
+            RestAccountId = spendingId,
+            Basis = AllocationBasis.HouseholdPay,
+            Payday = new AllocatedPayday
+            {
+                Transfers =
+                [
+                    new PaydayTransfer
+                    {
+                        Id = spendingId, Kind = PaydayTransferKind.MoveOn, FromAccountId = AccountId,
+                        ToAccountId = spendingId, Amount = 900m
+                    },
+                    new PaydayTransfer
+                    {
+                        Id = SaverId, Kind = PaydayTransferKind.ToAccount, FromAccountId = spendingId,
+                        ToAccountId = SaverId, Amount = 200m
+                    }
+                ]
+            }
+        };
+
+        // Act
+        List<ForecastItem> today =
+            [.. ForecastPaydaySplit.Items(allocation, Paydays, Today).Where(static x => x.On == Today)];
+
+        // Assert
+        await Assert.That(today.Select(static x => (x.AccountId, x.Amount, x.MovedTo))).IsEquivalentTo(
+            [(AccountId, -900m, (Guid?)spendingId), (spendingId, -200m, SaverId)]);
+    }
+
+    [Test]
     public async Task Items_HouseholdPay_MovesYourShareAndBringsInTheirsAndOnlyWhatsLeftToday()
     {
         // Arrange, 150 of the 200 for the saver has moved

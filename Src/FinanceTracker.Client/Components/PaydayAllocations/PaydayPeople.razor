@@ -1,5 +1,6 @@
 @* Who pays into a household's shared account this payday. What each is paid, keeps and pays in, with a warning when
-   what they keep doesn't cover the bills due from their own account. *@
+   what they keep doesn't cover the bills due from their own account, and those bills listed when asked. *@
+@using System.Globalization
 @using FinanceTracker.Contracts.PaydayAllocations
 
 <div class="ft-list">
@@ -23,6 +24,28 @@
                              Class="@(person.OwnBills > person.Keeps ? "mud-warning-text" : "mud-text-secondary")">
                         @ownBills
                     </MudText>
+                    @if (person.OwnBillsDue.Count > 0)
+                    {
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                                   EndIcon="@BillsIcon(person)" OnClick="@(() => ToggleBills(person))"
+                                   aria-expanded="@BillsExpanded(person)">
+                            @PaydayAllocationText.BillCount(person.OwnBillsDue.Count)
+                        </MudButton>
+                    }
+                    @if (_showingBills.Contains(person.MemberId))
+                    {
+                        <ul class="ft-payday-person__bills" aria-label="@($"Bills {person.Name} keeps money for")">
+                            @foreach (PaydayBill bill in person.OwnBillsDue)
+                            {
+                                <li class="ft-list__line">
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                        @bill.Name, due @bill.Due.ToString("d MMM", CultureInfo.CurrentCulture)
+                                    </MudText>
+                                    <MoneyText Value="@bill.Amount" Class="mud-text-secondary"/>
+                                </li>
+                            }
+                        </ul>
+                    }
                 }
             </div>
             <div class="ft-list__end ft-payday-person__pays">
@@ -39,5 +62,50 @@
     /// Who pays in.
     /// </summary>
     [Parameter, EditorRequired] public required IReadOnlyList<PaydayPerson> People { get; set; }
+
+    /// <summary>
+    /// The people whose bills are listed.
+    /// </summary>
+    private readonly HashSet<Guid> _showingBills = [];
+
+    /// <summary>
+    /// Lists someone's bills, or puts them away.
+    /// </summary>
+    /// <param name="person">Who.</param>
+    private void ToggleBills(PaydayPerson person)
+    {
+        if (!_showingBills.Remove(person.MemberId))
+        {
+            _showingBills.Add(person.MemberId);
+        }
+    }
+
+    /// <summary>
+    /// The arrow on the button that lists someone's bills.
+    /// </summary>
+    /// <param name="person">Who.</param>
+    private string BillsIcon(PaydayPerson person)
+    {
+        if (_showingBills.Contains(person.MemberId))
+        {
+            return Icons.Material.Filled.ExpandLess;
+        }
+
+        return Icons.Material.Filled.ExpandMore;
+    }
+
+    /// <summary>
+    /// Whether someone's bills are listed, for screen readers.
+    /// </summary>
+    /// <param name="person">Who.</param>
+    private string BillsExpanded(PaydayPerson person)
+    {
+        if (_showingBills.Contains(person.MemberId))
+        {
+            return "true";
+        }
+
+        return "false";
+    }
 
 }

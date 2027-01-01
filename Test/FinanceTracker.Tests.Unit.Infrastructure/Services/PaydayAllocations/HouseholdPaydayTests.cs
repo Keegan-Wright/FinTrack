@@ -6,6 +6,7 @@ using FinanceTracker.Domain.Common;
 using FinanceTracker.Domain.Household;
 using FinanceTracker.Domain.OpenBanking.Transactions;
 using FinanceTracker.Domain.OpenBanking.Transfers;
+using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Domain.Sharing;
 using FinanceTracker.Infrastructure;
 using FinanceTracker.Infrastructure.PaydayAllocations;
@@ -104,6 +105,72 @@ public class HouseholdPaydayTests : InfrastructureTestBase
             await Assert.That(Transfer(allocation.Payday!, "saver").Progress).IsEqualTo(AllocationLineProgress.Seen);
             await Assert.That(allocation.Payday!.Lines[1].Progress).IsEqualTo(AllocationLineProgress.Seen);
             await Assert.That(allocation.Payday.IsDone).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task GetAllocationAsync_MovingTheRestOn_PaysTheLinesFromTheOtherAccount()
+    {
+        // Arrange, the saver is paid from the card, where the rest moves on to
+        await SaveAsync(restAccount: "card");
+        await MovedToSaverAsync(400m, from: "card");
+
+        // Act
+        YourPaydayAllocation allocation = await Subject(Alex).GetAllocationAsync(CancellationToken);
+
+        // Assert, the shared account keeps its 1,000 of bills
+        AllocatedPayday payday = allocation.Payday!;
+        PaydayTransfer movesOn = payday.Transfers.Single(static x => x.Kind == PaydayTransferKind.MoveOn);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(allocation.RestAccountId).IsEqualTo(Scenario.AccountMappings["card"]);
+            await Assert.That(allocation.RestAccountName).IsNotEmpty();
+            await Assert.That(movesOn.Amount).IsEqualTo(3_450m);
+            await Assert.That(movesOn.ToAccountId).IsEqualTo(Scenario.AccountMappings["card"]);
+            await Assert.That(Transfer(payday, "saver").FromAccountId).IsEqualTo(Scenario.AccountMappings["card"]);
+            await Assert.That(Transfer(payday, "saver").Progress).IsEqualTo(AllocationLineProgress.Seen);
+        }
+    }
+
+    [Test]
+    public async Task GetAllocationAsync_PaidEarly_CountsMoneyMovedSinceButNotTwice()
+    {
+        // Arrange, due on 31 Dec and paid on the 10th. What was moved on the 2nd was for the payday before
+        await PaidEarlyAsync();
+        await MovedToSaverAsync(400m, on: new DateOnly(2026, 12, 2));
+        await SaveAsync(now: new DateTime(2026, 12, 5, 12, 0, 0, DateTimeKind.Utc));
+        DateTime newYear = new(2027, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+
+        // Act
+        YourPaydayAllocation before = await Subject(Alex, newYear).GetAllocationAsync(CancellationToken);
+        await MovedToSaverAsync(400m, on: new DateOnly(2026, 12, 12), name: "early");
+        YourPaydayAllocation after = await Subject(Alex, newYear).GetAllocationAsync(CancellationToken);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(before.Payday!.PayDay).IsEqualTo(new DateOnly(2026, 12, 31));
+            await Assert.That(Transfer(before.Payday, "saver").Progress).IsEqualTo(AllocationLineProgress.Waiting);
+            await Assert.That(Transfer(after.Payday!, "saver").Progress).IsEqualTo(AllocationLineProgress.Seen);
+        }
+    }
+
+    [Test]
+    public async Task GetAllocationAsync_ListsTheBillsFromEachPersonsOwnAccount()
+    {
+        // Act
+        YourPaydayAllocation allocation = await SaveAsync();
+
+        // Assert
+        PaydayPerson alex = allocation.Payday!.People.Single(static x => x.IsYou);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(alex.PayAccountName).IsNotEmpty();
+            await Assert.That(alex.OwnBillsDue.Single().Name).IsEqualTo("main");
+            await Assert.That(alex.OwnBillsDue[0].Amount).IsEqualTo(480m);
+            await Assert.That(alex.OwnBillsDue[0].Due).IsEqualTo(new DateOnly(2026, 11, 20));
         }
     }
 
@@ -225,9 +292,16 @@ public class HouseholdPaydayTests : InfrastructureTestBase
         payday.Transfers.Single(x => x.ToAccountId == Scenario.AccountMappings[account] &&
                                      x.Kind == PaydayTransferKind.ToAccount);
 
-    private Task<YourPaydayAllocation> SaveAsync(bool shown = false, bool samPaysIn = true)
+    private Task<YourPaydayAllocation> SaveAsync(bool shown = false, bool samPaysIn = true,
+        string? restAccount = null, DateTime? now = null)
     {
         SavePaydayAllocation allocation = Household();
+
+        if (restAccount is not null)
+        {
+            allocation.RestAccountId = Scenario.AccountMappings[restAccount];
+        }
+
         allocation.IsShownToPayers = shown;
 
         if (!samPaysIn)
@@ -235,7 +309,7 @@ public class HouseholdPaydayTests : InfrastructureTestBase
             allocation.Payers.RemoveAt(1);
         }
 
-        return Subject(Alex).SaveAllocationAsync(allocation, CancellationToken);
+        return Subject(Alex, now).SaveAllocationAsync(allocation, CancellationToken);
     }
 
     private SavePaydayAllocation Household() => new()
@@ -283,16 +357,33 @@ public class HouseholdPaydayTests : InfrastructureTestBase
     }
 
     /// <summary>
-    /// <paramref name="amount"/> moved out of the shared account, matched as a transfer to the saver.
+    /// Alex's pay, due on the last working day, with December's in on the 10th.
     /// </summary>
-    private async Task MovedToSaverAsync(decimal amount)
+    private async Task PaidEarlyAsync()
     {
-        await Scenario.Do(s => s.TransactionScenario.WithTransaction("moved", "shared",
-            new TransactionDetails("tx-moved", "TO SAVER", TransactionType.Debit, "DEBIT", -amount, "GBP",
-                new DateTime(2026, 11, 2, 9, 0, 0, DateTimeKind.Utc), false, [], TransactionMetadata.None, false)));
+        await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
+
+        context.PaySchedules.Add(new PaySchedule(Scenario.UserMappings[Alex], new DetectedPay(
+            Scenario.AccountMappings["main"], "ACMELTD", "ACME LTD", 3_000m, PayPattern.LastWorkingDay,
+            [new DateOnly(2026, 10, 30), new DateOnly(2026, 11, 30), new DateOnly(2026, 12, 10)])));
+
+        await context.SaveChangesAsync(CancellationToken);
+    }
+
+    /// <summary>
+    /// <paramref name="amount"/> moved out of an account, matched as a transfer to the saver.
+    /// </summary>
+    private async Task MovedToSaverAsync(decimal amount, string from = "shared", DateOnly? on = null,
+        string name = "moved")
+    {
+        DateTime at = (on ?? new DateOnly(2026, 11, 2)).ToDateTime(new TimeOnly(9, 0), DateTimeKind.Utc);
+
+        await Scenario.Do(s => s.TransactionScenario.WithTransaction(name, from,
+            new TransactionDetails($"tx-{name}", "TO SAVER", TransactionType.Debit, "DEBIT", -amount, "GBP", at, false,
+                [], TransactionMetadata.None, false)));
 
         await using FinanceTrackerContext context = await DbContextFactory.CreateDbContextAsync(CancellationToken);
-        Guid movedId = Scenario.TransactionMappings["moved"];
+        Guid movedId = Scenario.TransactionMappings[name];
 
         BankTransaction moved = await context.BankTransactions.SingleAsync(x => x.Id == movedId, CancellationToken);
 
@@ -302,9 +393,9 @@ public class HouseholdPaydayTests : InfrastructureTestBase
         await context.SaveChangesAsync(CancellationToken);
     }
 
-    private PaydayAllocationService Subject(string username) =>
+    private PaydayAllocationService Subject(string username, DateTime? now = null) =>
         new(CurrentUserFor(username), DbContextFactory, NullLogger<PaydayAllocationService>.Instance,
-            new FixedTimeProvider(Now), new AccountScope(CurrentUserFor(username)),
+            new FixedTimeProvider(now ?? Now), new AccountScope(CurrentUserFor(username)),
             Substitute.For<IBudgetsService>(), Substitute.For<ISavingsGoalsService>(),
             Substitute.For<IDebtsService>(), _billsService, Substitute.For<IYearlyCostsService>());
 }

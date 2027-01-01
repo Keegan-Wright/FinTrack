@@ -98,15 +98,19 @@ internal static class PaydayAllocationMapper
     /// </summary>
     /// <param name="share">What they pay in.</param>
     /// <param name="household">The household worked out.</param>
-    public static PaydayPerson ToContract(Allocations.PotShare share, WorkedOutHousehold household)
+    /// <param name="accounts">The accounts' names and banks, by id.</param>
+    public static PaydayPerson ToContract(Allocations.PotShare share, WorkedOutHousehold household,
+        IReadOnlyDictionary<Guid, PaydayAccountName> accounts)
     {
         Allocations.AllocationPayer payer = share.Earner.Payer;
-        decimal ownBills = 0;
 
-        if (payer.AccountId is { } accountId)
-        {
-            ownBills = household.BillsByAccount.GetValueOrDefault(accountId);
-        }
+        List<PaydayBill> ownBills =
+        [
+            .. household.Bills.Where(x => x.AccountId == payer.AccountId)
+                .OrderBy(static x => x.Due)
+                .ThenBy(static x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(static x => new PaydayBill { Name = x.Name, Due = x.Due, Amount = x.Amount })
+        ];
 
         return new PaydayPerson
         {
@@ -117,7 +121,9 @@ internal static class PaydayAllocationMapper
             IsExpected = share.Earner.IsExpected,
             PaysIn = share.PaysIn,
             Keeps = share.Earner.Income - share.PaysIn,
-            OwnBills = ownBills
+            OwnBills = ownBills.Sum(static x => x.Amount),
+            OwnBillsDue = ownBills,
+            PayAccountName = AccountOf(payer.AccountId, accounts)?.Name
         };
     }
 

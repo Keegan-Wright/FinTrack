@@ -82,6 +82,27 @@ public static class PayDetector
     }
 
     /// <summary>
+    /// Every payment from one payer into one account, whenever it came, for a pay that's already followed. Oldest
+    /// first.
+    /// </summary>
+    /// <param name="transactions">The user's transactions.</param>
+    /// <param name="accountId">The account the pay goes into.</param>
+    /// <param name="key">The payer, see <see cref="DetectedPay.Key"/>.</param>
+    /// <param name="timeZone">Where the user is, so a pay falls on the day it was where they are.</param>
+    public static IReadOnlyList<ReceivedPay> ReceivedFrom(IEnumerable<BankTransaction> transactions, Guid accountId,
+        string key, TimeZoneInfo timeZone)
+    {
+        ArgumentNullException.ThrowIfNull(transactions);
+        ArgumentNullException.ThrowIfNull(timeZone);
+
+        return transactions
+            .Where(x => x.AccountId == accountId && IsCandidate(x) && PayeeNames.Key(PayeeNames.Name(x)) == key)
+            .Select(x => new ReceivedPay(x.OccurredAt.LocalDayIn(timeZone), x.Amount))
+            .OrderBy(static x => x.On)
+            .ToList();
+    }
+
+    /// <summary>
     /// Settled money in that isn't a transfer between the user's accounts.
     /// </summary>
     /// <param name="transaction">The transaction to check.</param>
@@ -170,6 +191,6 @@ public static class PayDetector
     /// </summary>
     /// <param name="amount">An earlier pay's amount.</param>
     /// <param name="latest">The latest pay's amount.</param>
-    private static bool IsSimilar(decimal amount, decimal latest) =>
+    internal static bool IsSimilar(decimal amount, decimal latest) =>
         Math.Abs(amount - latest) <= latest * SimilarPercent / 100;
 }

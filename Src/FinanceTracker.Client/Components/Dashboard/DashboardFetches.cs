@@ -18,7 +18,7 @@ public static class DashboardFetches
     private const int MaxTransactionsForCharts = 5000;
 
     /// <summary>
-    /// Money in and out over the range, and its change against the range of the same length before it.
+    /// Money in and out over the range, and its change against what <see cref="DashboardRange.ComparedWith"/> gives.
     /// </summary>
     /// <param name="dashboardService">Where the totals come from.</param>
     /// <param name="range">The dates.</param>
@@ -26,13 +26,13 @@ public static class DashboardFetches
     public static async Task<Func<DashboardData, DashboardData>> TotalsAsync(IDashboardService dashboardService,
         DashboardRange range, CancellationToken cancellationToken)
     {
-        int days = (range.To.Date - range.From.Date).Days + 1;
+        (DateTime previousFrom, DateTime previousTo) = range.ComparedWith();
 
         Task<SpentInTimePeriod> currentTask =
             dashboardService.GetSpentInTimePeriod(range.From, range.To, cancellationToken);
 
         Task<SpentInTimePeriod> previousTask =
-            dashboardService.GetSpentInTimePeriod(range.From.AddDays(-days), range.From, cancellationToken);
+            dashboardService.GetSpentInTimePeriod(previousFrom, previousTo, cancellationToken);
 
         SpentInTimePeriod current = await currentTask;
         SpentInTimePeriod previous = await previousTask;

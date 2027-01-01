@@ -11,12 +11,17 @@ public enum AllocationTransferKind
     PayIn = 1,
 
     /// <summary>
-    /// From the shared account to another account, for every line that goes there.
+    /// From the account the lines are paid from to another account, for every line that goes there.
     /// </summary>
     ToAccount = 2,
 
     /// <summary>
-    /// From the shared account to somewhere FinTrack doesn't see, for one line.
+    /// From the account the lines are paid from to somewhere FinTrack doesn't see, for one line.
     /// </summary>
-    OffFinTrack = 3
+    OffFinTrack = 3,
+
+    /// <summary>
+    /// From the shared account to the one the rest moves on to, all but what its own bills need.
+    /// </summary>
+    MoveOn = 4
 }

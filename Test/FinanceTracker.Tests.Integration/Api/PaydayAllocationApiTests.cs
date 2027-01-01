@@ -164,6 +164,58 @@ public class PaydayAllocationApiTests : IntegrationTestBase
     }
 
     [Test]
+    public async Task HouseholdPay_MovingTheRestOn_IsKeptAndPaysTheLinesFromThere()
+    {
+        // Arrange, 3,000 paid in and 400 going on to the saver
+        SignedInUser user = await RegisterUserAsync(firstName: "Alex");
+        await SeedAccountAsync(user, "shared");
+        await SeedAccountAsync(user, "spending");
+        await SeedAccountAsync(user, "saver");
+        ApiSession api = ApiFor(user);
+        IPaydayAllocationService payday = api.Get<IPaydayAllocationService>();
+        Guid spending = Scenario.AccountMappings["spending"];
+
+        HouseholdMember self = await api.Get<IHouseholdMemberService>().UpdateOwnIncomeAsync(
+            new UpdateOwnIncome { FollowsPay = false, MonthlyIncome = 3_000m }, CancellationToken);
+
+        await payday.SaveAllocationAsync(new SavePaydayAllocation
+        {
+            AccountId = Scenario.AccountMappings["shared"],
+            RestAccountId = spending,
+            Basis = AllocationBasis.HouseholdPay,
+            Sharing = PotSharing.KeepSome,
+            Payers = [new PaydayPayer { MemberId = self.Id }],
+            Lines =
+            [
+                new PaydayAllocationLine
+                {
+                    Kind = AllocationLineKind.Elsewhere, Name = "Rainy day",
+                    Destination = AllocationDestination.Account,
+                    DestinationAccountId = Scenario.AccountMappings["saver"], Amount = AllocationAmount.Fixed,
+                    Value = 400m
+                }
+            ]
+        }, CancellationToken);
+
+        // Act
+        YourPaydayAllocation read = await payday.GetAllocationAsync(CancellationToken);
+
+        // Assert
+        List<PaydayTransfer> transfers = read.Payday!.Transfers;
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(read.RestAccountId).IsEqualTo(spending);
+
+            await Assert.That(transfers.Single(static x => x.Kind == PaydayTransferKind.MoveOn).Amount)
+                .IsEqualTo(3_000m);
+
+            await Assert.That(transfers.Single(static x => x.Kind == PaydayTransferKind.ToAccount).FromAccountId)
+                .IsEqualTo(spending);
+        }
+    }
+
+    [Test]
     public async Task HouseholdPay_ShownToWhoeverPaysInWhileLinked_AndTickedByTransfer()
     {
         // Arrange, Alex keeps 550 of 3,000 and Sam nothing of 2,000, with 400 going on to the saver

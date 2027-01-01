@@ -1,5 +1,6 @@
 @* The transfers that share out a household's pay. Everyone paying into the shared account first, then what goes on from
-   it, grouped by the bank it goes to. Each has a box to tick it off, ticked for it once FinTrack sees it all move. *@
+   it, grouped by the bank it goes to. When the rest moves on to another account, that comes in between and each group
+   says which account it leaves. Each has a box to tick it off, ticked for it once FinTrack sees it all move. *@
 @using FinanceTracker.Contracts.PaydayAllocations
 
 @foreach (PaydayTransferGroup group in Groups)
@@ -51,6 +52,13 @@
         <MoneyText Value="@stays"/>
     </div>
 }
+@if (PaydayAllocationText.StaysInRestAccount(Payday) is > 0 and var staysInRest)
+{
+    <div class="ft-list__line ft-payday-transfers__stays">
+        <MudText Typo="Typo.body2">Stays in @RestAccountName</MudText>
+        <MoneyText Value="@staysInRest"/>
+    </div>
+}
 
 @code {
 
@@ -65,14 +73,19 @@
     [Parameter, EditorRequired] public required string AccountName { get; set; }
 
     /// <summary>
+    /// The account the rest moves on to, null when the lines are paid from the shared account.
+    /// </summary>
+    [Parameter] public string? RestAccountName { get; set; }
+
+    /// <summary>
     /// Called with the transfer and whether its money has moved when the user ticks or unticks it. Without it they're
     /// only shown.
     /// </summary>
     [Parameter] public EventCallback<(Guid TransferId, bool IsDone)> OnTick { get; set; }
 
     /// <summary>
-    /// The transfers in the order they're made, those into the shared account, then those to each bank, then those off
-    /// FinTrack.
+    /// The transfers in the order they're made, those into the shared account, the rest moving on, then those to each
+    /// bank, then those off FinTrack.
     /// </summary>
     private IEnumerable<PaydayTransferGroup> Groups
     {
@@ -85,19 +98,56 @@
                 yield return new PaydayTransferGroup($"Into {AccountName}", payingIn);
             }
 
+            List<PaydayTransfer> movingOn = OfKind(PaydayTransferKind.MoveOn);
+
+            if (movingOn.Count > 0)
+            {
+                yield return new PaydayTransferGroup($"From {AccountName} to {RestAccountName}", movingOn);
+            }
+
             foreach (IGrouping<string, PaydayTransfer> bank in OfKind(PaydayTransferKind.ToAccount)
                          .GroupBy(static x => x.ToBankName ?? "Accounts that are gone"))
             {
-                yield return new PaydayTransferGroup($"On to {bank.Key}", [.. bank]);
+                yield return new PaydayTransferGroup(BankTitle(bank.Key), [.. bank]);
             }
 
             List<PaydayTransfer> offFinTrack = OfKind(PaydayTransferKind.OffFinTrack);
 
             if (offFinTrack.Count > 0)
             {
-                yield return new PaydayTransferGroup("Somewhere FinTrack doesn't see", offFinTrack);
+                yield return new PaydayTransferGroup(OffFinTrackTitle, offFinTrack);
             }
         }
+    }
+
+    /// <summary>
+    /// What the transfers off FinTrack are headed.
+    /// </summary>
+    private string OffFinTrackTitle
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(RestAccountName))
+            {
+                return "Somewhere FinTrack doesn't see";
+            }
+
+            return $"From {RestAccountName} to somewhere FinTrack doesn't see";
+        }
+    }
+
+    /// <summary>
+    /// What the transfers to one bank are headed.
+    /// </summary>
+    /// <param name="bankName">The bank.</param>
+    private string BankTitle(string bankName)
+    {
+        if (string.IsNullOrEmpty(RestAccountName))
+        {
+            return $"On to {bankName}";
+        }
+
+        return $"From {RestAccountName} to {bankName}";
     }
 
     /// <summary>

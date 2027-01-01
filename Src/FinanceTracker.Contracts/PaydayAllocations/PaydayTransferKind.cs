@@ -14,12 +14,17 @@ public enum PaydayTransferKind
     PayIn = 1,
 
     /// <summary>
-    /// From the shared account to another account.
+    /// From the account the lines are paid from to another account.
     /// </summary>
     ToAccount = 2,
 
     /// <summary>
-    /// From the shared account to somewhere FinTrack doesn't see.
+    /// From the account the lines are paid from to somewhere FinTrack doesn't see.
     /// </summary>
-    OffFinTrack = 3
+    OffFinTrack = 3,
+
+    /// <summary>
+    /// From the shared account to the one the rest moves on to.
+    /// </summary>
+    MoveOn = 4
 }

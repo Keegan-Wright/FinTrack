@@ -101,4 +101,52 @@ public class PaydayAllocationHouseholdTests
     }
 
     private static PaydayAllocation Household() => new(Guid.NewGuid(), Shared, PotSharing.KeepSome, [Alex, Sam]);
+
+    [Test]
+    public async Task ShareHouseholdPay_MovingTheRestOnToTheSharedAccount_IsRefused()
+    {
+        // Arrange
+        Guid shared = Guid.NewGuid();
+
+        // Act & Assert
+        await Assert.That(() => MovingOn(shared, shared)).Throws<DomainRuleException>();
+    }
+
+    [Test]
+    public async Task MoveAccount_TheTwoAccountsMergedIntoOne_StopsMovingTheRestOn()
+    {
+        // Arrange
+        Guid shared = Guid.NewGuid();
+        Guid rest = Guid.NewGuid();
+        PaydayAllocation allocation = MovingOn(shared, rest);
+
+        // Act
+        allocation.MoveAccount(rest, shared);
+
+        // Assert
+        await Assert.That(allocation.RestAccountId).IsNull();
+    }
+
+    [Test]
+    public async Task ForgetRestAccount_OnlyWhenItsGone()
+    {
+        // Arrange
+        Guid rest = Guid.NewGuid();
+        PaydayAllocation allocation = MovingOn(Guid.NewGuid(), rest);
+
+        // Act
+        bool other = allocation.ForgetRestAccount([Guid.NewGuid()]);
+        bool its = allocation.ForgetRestAccount([rest]);
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(other).IsFalse();
+            await Assert.That(its).IsTrue();
+            await Assert.That(allocation.RestAccountId).IsNull();
+        }
+    }
+
+    private static PaydayAllocation MovingOn(Guid shared, Guid rest) => new(Guid.NewGuid(), shared,
+        PotSharing.KeepSome, [new AllocationPayer(Guid.NewGuid(), AccountId: null, 0m)], rest);
 }
