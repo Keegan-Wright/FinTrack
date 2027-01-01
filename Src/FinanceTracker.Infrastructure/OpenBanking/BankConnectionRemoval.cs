@@ -91,6 +91,12 @@ internal static class BankConnectionRemoval
             allocation.ChangeSource(allocation.AccountId, AllocationBasis.AllMoneyIn, null);
         }
 
+        // Who's paid into which account is inside each allocation's JSON, so every household one is looked at
+        foreach (PaydayAllocation allocation in await context.PaydayAllocations.ToListAsync(cancellationToken))
+        {
+            allocation.ForgetPayAccounts(accountIds);
+        }
+
         List<SavingsGoal> goals = await context.SavingsGoals
             .Where(x => x.AccountId != null && accountIds.Contains(x.AccountId.Value))
             .ToListAsync(cancellationToken);

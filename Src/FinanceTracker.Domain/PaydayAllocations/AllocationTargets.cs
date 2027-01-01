@@ -18,6 +18,12 @@ public sealed record AllocationTargets(
     decimal YearlyCostsSetAside = 0)
 {
     /// <summary>
+    /// What <see cref="BillsDue"/> is by the account each bill is paid from, for the household's pay, whose shared
+    /// account tops those accounts up. Empty otherwise.
+    /// </summary>
+    public IReadOnlyDictionary<Guid, decimal> BillsByAccount { get; init; } = new Dictionary<Guid, decimal>();
+
+    /// <summary>
     /// Nothing to point at and no bills due.
     /// </summary>
     public static AllocationTargets None { get; } = new(

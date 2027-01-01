@@ -18,6 +18,8 @@ internal sealed class PaydayAllocationConfiguration : AggregateRootConfiguration
         // How the user shares out their pay, encrypted like their transactions
         builder.Property(x => x.Basis).Encrypted();
         builder.Property(x => x.FixedAmount).Encrypted();
+        builder.Property(x => x.Sharing).Encrypted();
+        builder.Property(x => x.IsShownToPayers).Encrypted();
 
         // No foreign key to the account. An allocation outlives its account being disconnected, and asks for
         // another. Joint account merges move it, see JointAccounts
@@ -30,6 +32,8 @@ internal sealed class PaydayAllocationConfiguration : AggregateRootConfiguration
             lines.Property(x => x.Value).Encrypted();
             lines.Property(x => x.FullLimit).Encrypted();
         });
+
+        builder.ComplexJsonCollection(x => x.Payers, payers => payers.Property(x => x.Kept).Encrypted());
 
         // One per user
         builder.HasIndex(x => x.UserId).IsUnique();

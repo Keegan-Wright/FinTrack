@@ -7,6 +7,8 @@ using FinanceTracker.Domain.OpenBanking.Transfers;
 using FinanceTracker.Domain.PaydayAllocations;
 using FinanceTracker.Domain.PayPeriods;
 using FinanceTracker.Infrastructure.Common.Persistence;
+using FinanceTracker.Infrastructure.HouseholdMembers;
+using FinanceTracker.Infrastructure.Sharing;
 using Microsoft.EntityFrameworkCore;
 using PayPeriod = FinanceTracker.Domain.PayPeriods.PayPeriod;
 
@@ -21,6 +23,7 @@ internal sealed class PaydayAllocationWorkings
 {
     private readonly Guid _userId;
     private readonly TimeProvider _timeProvider;
+    private readonly IAccountScope _accountScope;
     private readonly IBudgetsService _budgetsService;
     private readonly ISavingsGoalsService _savingsGoalsService;
     private readonly IDebtsService _debtsService;
@@ -29,17 +32,19 @@ internal sealed class PaydayAllocationWorkings
 
     /// <param name="userId">The user whose allocation it is.</param>
     /// <param name="timeProvider">Today.</param>
+    /// <param name="accountScope">Which accounts the user can see.</param>
     /// <param name="budgetsService">The user's budgets.</param>
     /// <param name="savingsGoalsService">The user's savings goals.</param>
     /// <param name="debtsService">The user's debts.</param>
     /// <param name="billsService">The user's bills.</param>
     /// <param name="yearlyCostsService">The user's yearly costs.</param>
-    public PaydayAllocationWorkings(Guid userId, TimeProvider timeProvider, IBudgetsService budgetsService,
-        ISavingsGoalsService savingsGoalsService, IDebtsService debtsService, IBillsService billsService,
-        IYearlyCostsService yearlyCostsService)
+    public PaydayAllocationWorkings(Guid userId, TimeProvider timeProvider, IAccountScope accountScope,
+        IBudgetsService budgetsService, ISavingsGoalsService savingsGoalsService, IDebtsService debtsService,
+        IBillsService billsService, IYearlyCostsService yearlyCostsService)
     {
         _userId = userId;
         _timeProvider = timeProvider;
+        _accountScope = accountScope;
         _budgetsService = budgetsService;
         _savingsGoalsService = savingsGoalsService;
         _debtsService = debtsService;
@@ -64,6 +69,11 @@ internal sealed class PaydayAllocationWorkings
         DateOnly today = _timeProvider.Today;
         PayCalendar calendar = schedule?.Calendar(today) ?? PayCalendar.CalendarMonths;
         PayPeriod period = calendar.Containing(today);
+
+        if (allocation.Basis == AllocationBasis.HouseholdPay)
+        {
+            return await WorkOutHouseholdAsync(context, allocation, period, recordUse, cancellationToken);
+        }
 
         PaydayAmount amount = await AmountAsync(context, allocation, schedule, calendar, period, cancellationToken);
         AllocationTargets targets = await TargetsAsync(allocation, period, cancellationToken);
@@ -95,6 +105,23 @@ internal sealed class PaydayAllocationWorkings
             return worked;
         }
 
+        if (worked.Household is { } household)
+        {
+            List<PotEarner> earners = [.. household.Pot.Shares.Select(static x => x.Earner)];
+
+            HouseholdPot pot = HouseholdPotCalculator.Share(allocation.AccountId, allocation.Sharing!.Value, earners,
+                allocation.Lines, worked.Targets, month.AmountsThisMonth());
+
+            month.Refresh(pot, household.MoneyIn, worked.MoneyOut);
+
+            return worked with
+            {
+                Amount = new PaydayAmount(pot.Result.Amount, pot.IsExpected),
+                Result = pot.Result,
+                Household = household with { Pot = pot }
+            };
+        }
+
         AllocationResult result = PaydayAllocationCalculator.Allocate(worked.Amount.Amount, allocation.Lines,
             worked.Targets, month.AmountsThisMonth());
 
@@ -102,6 +129,159 @@ internal sealed class PaydayAllocationWorkings
         month.TickOffBy(worked.MoneyOut);
 
         return worked with { Result = result };
+    }
+
+    /// <summary>
+    /// Works the household's pay out for the current payday, everyone paying into the shared account.
+    /// </summary>
+    /// <param name="context">The context to work through.</param>
+    /// <param name="allocation">The allocation.</param>
+    /// <param name="period">The period today is in.</param>
+    /// <param name="recordUse">What to do with the payday's record.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<WorkedOutPayday> WorkOutHouseholdAsync(FinanceTrackerContext context,
+        PaydayAllocation allocation, PayPeriod period, PaydayRecordUse recordUse,
+        CancellationToken cancellationToken)
+    {
+        AccountsInView everything = await _accountScope.ResolveAllAsync(context, cancellationToken);
+
+        List<HouseholdEarner> household =
+            await HouseholdEarners.ForAsync(context, _userId, everything, cancellationToken);
+
+        List<PotEarner> earners = Earners(allocation, household, period);
+        Dictionary<Guid, decimal> bills = await BillsByAccountAsync(period, cancellationToken);
+
+        AllocationTargets targets = await TargetsAsync(allocation, period, cancellationToken);
+        Dictionary<Guid, decimal> fromThePot = BillsFromThePot(allocation, bills);
+        targets = targets with { BillsByAccount = fromThePot, BillsDue = fromThePot.Values.Sum() };
+
+        HouseholdPot pot = HouseholdPotCalculator.Share(allocation.AccountId, allocation.Sharing!.Value, earners,
+            allocation.Lines, targets);
+
+        PaydayAllocationMonth? month = await MonthAsync(context, period, recordUse, cancellationToken);
+        List<AllocationMoneyOut> moneyOut = [];
+        List<AllocationMoneyIn> moneyIn = [];
+
+        if (month is not null)
+        {
+            moneyOut = [.. (await MoneyOutAsync(context, allocation.AccountId, period, cancellationToken))
+                .Select(x => x with { ToAccountId = ShownAs(everything, x.ToAccountId) })];
+
+            moneyIn = await MoneyInAsync(context, allocation.AccountId, period, everything, cancellationToken);
+        }
+
+        WorkedOutPayday worked = new(period, new PaydayAmount(pot.Result.Amount, pot.IsExpected), targets, moneyOut,
+            pot.Result, month, new WorkedOutHousehold(pot, household.Find(static x => x.IsYou)?.HouseholdMemberId,
+                moneyIn, bills));
+
+        return Rework(allocation, worked);
+    }
+
+    /// <summary>
+    /// What each person who pays in is paid. Pay FinTrack follows is expected until it's seen this period, and an
+    /// income typed in on the Household page is taken as it is.
+    /// </summary>
+    /// <param name="allocation">The allocation.</param>
+    /// <param name="household">The user's household.</param>
+    /// <param name="period">The period today is in.</param>
+    private static List<PotEarner> Earners(PaydayAllocation allocation, List<HouseholdEarner> household,
+        PayPeriod period)
+    {
+        List<PotEarner> earners = [];
+
+        foreach (AllocationPayer payer in allocation.Payers)
+        {
+            HouseholdEarner? earner = household.Find(x => x.HouseholdMemberId == payer.MemberId);
+
+            if (earner is null)
+            {
+                continue;
+            }
+
+            bool isExpected = earner.Pay is { } pay && !pay.PayDays.Any(period.Contains);
+            earners.Add(new PotEarner(payer, earner.Name ?? string.Empty, earner.Monthly, isExpected));
+        }
+
+        return earners;
+    }
+
+    /// <summary>
+    /// The bills the shared account covers, all but those paid from an account someone's paid into, which is what they
+    /// keep money back for.
+    /// </summary>
+    /// <param name="allocation">The allocation.</param>
+    /// <param name="bills">The bills due, by the account they're paid from.</param>
+    private static Dictionary<Guid, decimal> BillsFromThePot(PaydayAllocation allocation,
+        Dictionary<Guid, decimal> bills) => bills
+        .Where(x => x.Key == allocation.AccountId || allocation.Payers.All(payer => payer.AccountId != x.Key))
+        .ToDictionary(static x => x.Key, static x => x.Value);
+
+    /// <summary>
+    /// The bills due during the period by the account they're paid from, paid or not, so a transfer keeps its amount
+    /// as they're paid.
+    /// </summary>
+    /// <param name="period">The period today is in.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<Dictionary<Guid, decimal>> BillsByAccountAsync(PayPeriod period,
+        CancellationToken cancellationToken)
+    {
+        Contracts.Bills.BillMonthOverview month =
+            await _billsService.GetMonthAsync(period.Year, period.Month, ignoreView: true, cancellationToken);
+
+        return month.Bills
+            .SelectMany(static x => x.Periods, static (bill, due) => (bill.Bill.AccountId, Due: due))
+            .Where(x => period.Contains(x.Due.Due))
+            .GroupBy(static x => x.AccountId, static x => Math.Max(x.Due.Expected, x.Due.Paid))
+            .ToDictionary(static x => x.Key, static x => x.Sum());
+    }
+
+    /// <summary>
+    /// The settled money that arrived in the shared account during the period, with who or where it's matched as coming
+    /// from.
+    /// </summary>
+    /// <param name="context">The context to read through.</param>
+    /// <param name="accountId">The shared account.</param>
+    /// <param name="period">The period today is in.</param>
+    /// <param name="everything">Every account the user can see.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private async Task<List<AllocationMoneyIn>> MoneyInAsync(FinanceTrackerContext context, Guid accountId,
+        PayPeriod period, AccountsInView everything, CancellationToken cancellationToken)
+    {
+        List<BankTransaction> arrived = await SettledMoneyInAsync(context, accountId, period.Start,
+            period.End.AddDays(1), cancellationToken);
+
+        TimeZoneInfo timeZone = _timeProvider.LocalTimeZone;
+        List<AllocationMoneyIn> moneyIn = [];
+
+        foreach (BankTransaction transaction in arrived)
+        {
+            if (transaction.Transfer is not { Decision: TransferDecision.Transfer } transfer)
+            {
+                continue;
+            }
+
+            DateTime arrivedAt = TimeZoneInfo.ConvertTimeFromUtc(transaction.OccurredAt, timeZone);
+
+            moneyIn.Add(new AllocationMoneyIn(transaction.Id, transaction.Amount, DateOnly.FromDateTime(arrivedAt),
+                ShownAs(everything, transfer.PartnerAccountId), transfer.PartnerHouseholdMemberId));
+        }
+
+        return moneyIn;
+    }
+
+    /// <summary>
+    /// The account <paramref name="accountId"/> shows as, the shown copy for a joint account's hidden one.
+    /// </summary>
+    /// <param name="everything">Every account the user can see.</param>
+    /// <param name="accountId">The account, null for none.</param>
+    private static Guid? ShownAs(AccountsInView everything, Guid? accountId)
+    {
+        if (accountId is not { } id)
+        {
+            return null;
+        }
+
+        return everything.ShownAs(id);
     }
 
     /// <summary>

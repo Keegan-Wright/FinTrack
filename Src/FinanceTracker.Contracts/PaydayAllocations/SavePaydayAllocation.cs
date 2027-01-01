@@ -32,6 +32,24 @@ public class SavePaydayAllocation
     public Guid? FromAccountId { get; set; }
 
     /// <summary>
+    /// How the household shares its costs, for <see cref="AllocationBasis.HouseholdPay"/>.
+    /// </summary>
+    [Description("How the household shares its costs, only for the household's pay")]
+    public PotSharing? Sharing { get; set; }
+
+    /// <summary>
+    /// Who pays into the shared account, for <see cref="AllocationBasis.HouseholdPay"/>.
+    /// </summary>
+    [Description("Who pays into the shared account, only for the household's pay")]
+    public List<PaydayPayer> Payers { get; set; } = [];
+
+    /// <summary>
+    /// Whether the people who pay in and are linked with the user can see it.
+    /// </summary>
+    [Description("Whether the linked people who pay in can see it")]
+    public bool IsShownToPayers { get; set; }
+
+    /// <summary>
     /// The lines, in the order they're filled.
     /// </summary>
     [Description("The lines, in the order they're filled")]

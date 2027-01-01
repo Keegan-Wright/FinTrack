@@ -7,7 +7,8 @@ namespace FinanceTracker.Contracts.Validation;
 
 /// <summary>
 /// Requires an account, a fixed amount over 0 or another account to move money in from when that's the basis, at
-/// most 50 lines with one taking what's left, and each line to hold what its kind, destination and amount need.
+/// least one person paying in when it's the household's pay, at most 50 lines with one taking what's left,
+/// and each line to hold what its kind, destination and amount need.
 /// </summary>
 [InjectionCategory(InjectionCategoryType.Validator, ServiceDestinationType.Server | ServiceDestinationType.Client)]
 [Scoped<IValidator<SavePaydayAllocation>>]
@@ -36,6 +37,23 @@ public class SavePaydayAllocationValidator : AbstractValidator<SavePaydayAllocat
             .NotNull().WithMessage("Choose another account the money is moved in from")
             .NotEqual(x => x.AccountId).WithMessage("Choose another account the money is moved in from")
             .When(static x => x.Basis == AllocationBasis.MovedIn);
+
+        RuleFor(x => x.Sharing)
+            .NotNull().WithMessage("Choose how you share your costs")
+            .IsInEnum().WithMessage("Choose how you share your costs")
+            .When(static x => x.Basis == AllocationBasis.HouseholdPay);
+
+        RuleFor(x => x.Payers)
+            .NotEmpty().WithMessage("Choose who pays in")
+            .Must(static x => x.DistinctBy(static payer => payer.MemberId).Count() == x.Count)
+            .WithMessage("Each person can only be there once")
+            .Must(static x => x.TrueForAll(static payer => payer.Kept >= 0))
+            .WithMessage("An amount kept must be 0 or more")
+            .When(static x => x.Basis == AllocationBasis.HouseholdPay);
+
+        RuleFor(x => x.IsShownToPayers)
+            .Equal(false).WithMessage("Only the household's allocation can be shown to others")
+            .When(static x => x.Basis != AllocationBasis.HouseholdPay);
 
         RuleFor(x => x.Lines)
             .Must(static x => x.Count <= MaximumLines)
