@@ -40,11 +40,12 @@ public sealed class PaydayAllocation : AggregateRoot
     /// <param name="accountId">The shared account.</param>
     /// <param name="sharing">How the household shares its costs.</param>
     /// <param name="payers">Who pays in.</param>
-    /// <exception cref="DomainRuleException">The payers don't make sense.</exception>
-    public PaydayAllocation(Guid userId, Guid accountId, PotSharing sharing, IEnumerable<AllocationPayer> payers)
-        : base(userId)
+    /// <param name="restAccountId">The account the rest moves on to, see <see cref="RestAccountId"/>.</param>
+    /// <exception cref="DomainRuleException">The payers or the accounts don't make sense.</exception>
+    public PaydayAllocation(Guid userId, Guid accountId, PotSharing sharing, IEnumerable<AllocationPayer> payers,
+        Guid? restAccountId = null) : base(userId)
     {
-        ShareHouseholdPay(accountId, sharing, payers);
+        ShareHouseholdPay(accountId, sharing, payers, restAccountId);
     }
 
     /// <summary>
@@ -66,6 +67,13 @@ public sealed class PaydayAllocation : AggregateRoot
     /// The account the money is moved in from, for <see cref="AllocationBasis.MovedIn"/>, otherwise null.
     /// </summary>
     public Guid? FromAccountId { get; private set; }
+
+    /// <summary>
+    /// The account everything but what the shared account's own bills need moves on to, for
+    /// <see cref="AllocationBasis.HouseholdPay"/>. The other lines are paid from it. Null when they're paid from the
+    /// shared account itself.
+    /// </summary>
+    public Guid? RestAccountId { get; private set; }
 
     /// <summary>
     /// How the household shares its costs, for <see cref="AllocationBasis.HouseholdPay"/>, otherwise null.
@@ -128,6 +136,7 @@ public sealed class PaydayAllocation : AggregateRoot
         Basis = basis;
         FixedAmount = null;
         FromAccountId = null;
+        RestAccountId = null;
         Sharing = null;
         IsShownToPayers = false;
         _payers.Clear();
@@ -149,9 +158,11 @@ public sealed class PaydayAllocation : AggregateRoot
     /// <param name="accountId">The shared account.</param>
     /// <param name="sharing">How the household shares its costs.</param>
     /// <param name="payers">Who pays in.</param>
-    /// <exception cref="DomainRuleException">Nobody pays in, someone's there twice, or an amount kept is less than
-    /// 0.</exception>
-    public void ShareHouseholdPay(Guid accountId, PotSharing sharing, IEnumerable<AllocationPayer> payers)
+    /// <param name="restAccountId">The account the rest moves on to, see <see cref="RestAccountId"/>.</param>
+    /// <exception cref="DomainRuleException">Nobody pays in, someone's there twice, an amount kept is less than 0, or
+    /// the rest moves on to the shared account itself.</exception>
+    public void ShareHouseholdPay(Guid accountId, PotSharing sharing, IEnumerable<AllocationPayer> payers,
+        Guid? restAccountId = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(accountId, Guid.Empty);
         ArgumentNullException.ThrowIfNull(payers);
@@ -178,10 +189,16 @@ public sealed class PaydayAllocation : AggregateRoot
             throw new DomainRuleException("An amount kept must be 0 or more");
         }
 
+        if (restAccountId == accountId || restAccountId == Guid.Empty)
+        {
+            throw new DomainRuleException("Choose another account to move the rest on to");
+        }
+
         AccountId = accountId;
         Basis = AllocationBasis.HouseholdPay;
         FixedAmount = null;
         FromAccountId = null;
+        RestAccountId = restAccountId;
         Sharing = sharing;
         _payers.Clear();
         _payers.AddRange(replacing);
@@ -230,6 +247,25 @@ public sealed class PaydayAllocation : AggregateRoot
         }
 
         return forgot;
+    }
+
+    /// <summary>
+    /// Forgets the account the rest moves on to when it's gone, so the lines are paid from the shared account.
+    /// </summary>
+    /// <param name="accountIds">The accounts that are gone.</param>
+    /// <returns>Whether it was one of them.</returns>
+    public bool ForgetRestAccount(IReadOnlyCollection<Guid> accountIds)
+    {
+        ArgumentNullException.ThrowIfNull(accountIds);
+
+        if (RestAccountId is not { } restAccountId || !accountIds.Contains(restAccountId))
+        {
+            return false;
+        }
+
+        RestAccountId = null;
+
+        return true;
     }
 
     /// <summary>
@@ -288,6 +324,18 @@ public sealed class PaydayAllocation : AggregateRoot
         {
             FromAccountId = intoAccountId;
             moved = true;
+        }
+
+        if (RestAccountId == mergedAccountId)
+        {
+            RestAccountId = intoAccountId;
+            moved = true;
+        }
+
+        // Both turned out to be the same joint account
+        if (RestAccountId == AccountId)
+        {
+            RestAccountId = null;
         }
 
         for (int i = 0; i < _payers.Count; i++)
