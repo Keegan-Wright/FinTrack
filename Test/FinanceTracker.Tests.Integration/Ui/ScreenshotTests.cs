@@ -328,6 +328,47 @@ public class ScreenshotTests : UiTestBase
 
     [Test]
     [MethodDataSource(nameof(DesktopAndPhone))]
+    public async Task HouseholdPayday_IsCaptured(ScreenSize screen)
+    {
+        // Arrange, for the payday allocation docs, a couple's pay shared out with one of them paid in
+        SignedInUser user = await RegisterUserAsync(firstName: ScreenshotUser.FirstName);
+        await ScreenshotUser.SeedAsync(Scenario, user.Username, NowFor(user), DbContextFactory);
+        ApiSession api = ApiFor(user);
+        IHouseholdMemberService household = api.Get<IHouseholdMemberService>();
+        IPaydayAllocationService paydayAllocations = api.Get<IPaydayAllocationService>();
+
+        Contracts.HouseholdMember.HouseholdMember self = await household.UpdateOwnIncomeAsync(
+            new Contracts.HouseholdMember.UpdateOwnIncome { FollowsPay = false, MonthlyIncome = 2400m }, CancellationToken);
+
+        Contracts.HouseholdMember.HouseholdMember partner = await household.AddHouseholdMemberAsync(new Contracts.HouseholdMember.AddHouseholdMember
+        {
+            FirstName = ScreenshotUser.Partner.FirstName, LastName = ScreenshotUser.Partner.LastName,
+            MonthlyIncome = 2100m
+        }, CancellationToken);
+
+        await paydayAllocations.SaveAllocationAsync(
+            await ScreenshotUser.HouseholdPaydayAsync(Scenario, user.Username, self.Id, partner.Id),
+            CancellationToken);
+
+        await paydayAllocations.TickTransferAsync(self.Id, new TickPaydayLine { IsDone = true }, CancellationToken);
+        IPage page = await OpenAsync(screen, user, false);
+
+        // Act
+        await GoToAsync(page, "/PaydayAllocation");
+        await page.GetByText("Where it needs to go").WaitForAsync();
+        await page.WaitForTimeoutAsync(500);
+
+        string file = Path.Combine(RepositoryFolder.Root(), ImagesFolder,
+            $"household-payday-{screen.Name.ToLowerInvariant()}.png");
+
+        await page.ScreenshotAsync(new PageScreenshotOptions { Path = file });
+
+        // Assert
+        await Assert.That(File.Exists(file)).IsTrue();
+    }
+
+    [Test]
+    [MethodDataSource(nameof(DesktopAndPhone))]
     public async Task Forecast_IsCaptured(ScreenSize screen)
     {
         // Arrange, for the cash flow forecast docs, the made up user's pay, bills and budgets ahead

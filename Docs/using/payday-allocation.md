@@ -18,6 +18,8 @@ debts, goals and bills, with what's left last. Press **Use this** to start from 
 - **Everything paid in on payday**, whatever arrives in the account that day.
 - **Money moved in from another account**. For pay that goes through other accounts first, e.g. pay into one account,
   then on to a joint account, then to the one you budget from.
+- **My household's pay**, when you and the people you live with pay into one shared account. See
+  [Sharing out your household's pay](#sharing-out-your-households-pay).
 
 Before the money arrives, the last payday's amount is shown as expected. Once it's seen, the real amount takes its
 place.
@@ -64,9 +66,65 @@ so they show their number instead of a box.
 
 You can also tick a line off by hand. Unticking a line keeps it open, so a transfer seen later won't tick it again.
 
+## Sharing out your household's pay
+
+Use this when everyone's pay goes into one shared account and the household's costs are paid from there. FinTrack works
+out what each person pays in, and every transfer to make after that.
+
+![A household's payday](../images/household-payday-desktop.png)
+
+Add the people you live with on the [Household](household.md) page first. Then, in **Where it comes from**, choose the
+shared account and **My household's pay**.
+
+**How you share** has three choices:
+
+- **Each person keeps an amount and pays in the rest.** For example, you each keep enough for the bills in your own
+  account.
+- **By what each person is paid.** Whoever is paid more pays in more.
+- **Evenly.** Everyone pays in the same. If that's more than someone is paid, the others cover the rest.
+
+With the last two, you only pay in enough to cover your lines. Each person keeps whatever remains of their pay, so a
+**What's left** line gets nothing.
+
+For each person who pays in, choose the account they're paid into. If it isn't one of the accounts you can see, choose
+**An account FinTrack doesn't see**. Their pay is the monthly income shown on the Household page. When that follows
+their pay, it shows as expected until this payday's arrives.
+
+If you haven't set up an allocation yet, your household budgets are added as lines to start you off.
+
+### Who pays in
+
+This shows what each person is paid, keeps and pays in. It also shows the bills due from their own account, and warns
+you when those come to more than they keep.
+
+Those bills are left out of the **Bills** line. It asks for the bills due from every other account, and sends the money
+to the account each one is paid from.
+
+### Where it needs to go
+
+Every transfer to make this payday, in order:
+
+1. What each person pays into the shared account.
+2. What goes on to other accounts, grouped by bank. Lines going to the same account are added up into one transfer.
+3. What's paid somewhere FinTrack doesn't see.
+
+What isn't sent on stays in the shared account.
+
+You tick off transfers here, not lines. A transfer ticks itself off once FinTrack has seen all of it move, even in
+several payments. Until then it shows how much has moved so far. You can also tick it off by hand.
+
+### Letting the others see it
+
+Turn on **Let the people who pay in see this** in **Where it comes from**. Anyone who pays in, and who you're
+[linked with](household.md), then sees the payday on their own **Payday allocation** page. They see what each person is
+paid and pays in, every line, and where the money goes. They can't change it or tick anything off.
+
+They see it as it was when you last opened it or FinTrack last synced your accounts. It's off to begin with. They stop
+seeing it when you turn it off, take them out or end the link.
+
 ## Elsewhere in FinTrack
 
-- **Dashboard.** A card shows this payday's lines until every one is done.
+- **Dashboard.** A card shows this payday's lines, or your household's transfers, until every one is done.
 - **Budgets.** A line says how much is coming in this payday, how much the allocation gives a job, and what's left to
   assign.
 - **Notifications.** When payday's money arrives and there are lines to move, you get a notification, once each payday.

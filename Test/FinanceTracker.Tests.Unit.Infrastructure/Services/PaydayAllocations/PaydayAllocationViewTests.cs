@@ -177,7 +177,8 @@ public class PaydayAllocationViewTests : InfrastructureTestBase
 
     private PaydayAllocationSyncService BuildSync() =>
         new(CurrentUserFor(Username), DbContextFactory, NullLogger<PaydayAllocationSyncService>.Instance,
-            new FixedTimeProvider(Now), BuildBudgets(), BuildGoals(), BuildDebts(), BuildBills(), BuildYearlyCosts());
+            new FixedTimeProvider(Now), new AccountScope(CurrentUserFor(Username)), BuildBudgets(), BuildGoals(),
+            BuildDebts(), BuildBills(), BuildYearlyCosts());
 
     private BudgetsService BuildBudgets() =>
         new(CurrentUserFor(Username), DbContextFactory, NullLogger<BudgetsService>.Instance,

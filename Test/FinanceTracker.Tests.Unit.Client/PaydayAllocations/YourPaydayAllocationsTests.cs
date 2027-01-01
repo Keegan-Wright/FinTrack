@@ -5,7 +5,7 @@ namespace FinanceTracker.Tests.Unit.Client.PaydayAllocations;
 /// <summary>
 /// Payday allocations for the pages tests.
 /// </summary>
-internal static class YourPaydayAllocations
+internal static class YourPaydayAllocationsTests
 {
     public static readonly Guid AccountId = Guid.NewGuid();
     public static readonly Guid SaverId = Guid.NewGuid();
@@ -13,6 +13,8 @@ internal static class YourPaydayAllocations
     public static readonly Guid BillsLineId = Guid.NewGuid();
     public static readonly Guid FoodLineId = Guid.NewGuid();
     public static readonly Guid RestLineId = Guid.NewGuid();
+    public static readonly Guid AlexId = Guid.NewGuid();
+    public static readonly Guid SamId = Guid.NewGuid();
 
     /// <summary>
     /// What's offered to choose from, the current account, a saver and the Food budget.
@@ -24,7 +26,15 @@ internal static class YourPaydayAllocations
             new PaydayAllocationChoice { Id = AccountId, Name = "Current account" },
             new PaydayAllocationChoice { Id = SaverId, Name = "Holiday saver" }
         ],
-        Budgets = [new PaydayAllocationChoice { Id = FoodId, Name = "Food" }]
+        Budgets = [new PaydayAllocationChoice { Id = FoodId, Name = "Food" }],
+        People =
+        [
+            new PaydayPersonChoice
+            {
+                MemberId = AlexId, Name = "Alex", IsYou = true, Monthly = 3_000m, AccountId = AccountId
+            },
+            new PaydayPersonChoice { MemberId = SamId, Name = "Sam", Monthly = 2_000m }
+        ]
     };
 
     /// <summary>
@@ -56,6 +66,68 @@ internal static class YourPaydayAllocations
                 Allocated(BillsLineId, AllocationLineKind.Bills, null, 500m),
                 Allocated(FoodLineId, AllocationLineKind.Budget, "Food", 300m),
                 Allocated(RestLineId, AllocationLineKind.Remainder, null, 1_600m, "Holiday saver")
+            ]
+        }
+    };
+
+    /// <summary>
+    /// Alex and Sam's pay into the joint account. £2,450 from Alex, £2,000 from Sam, £400 on to the saver.
+    /// </summary>
+    public static YourPaydayAllocation Household() => new()
+    {
+        IsSetUp = true,
+        AccountId = AccountId,
+        AccountName = "Joint",
+        Basis = AllocationBasis.HouseholdPay,
+        Sharing = PotSharing.KeepSome,
+        Payers = [new PaydayPayer { MemberId = AlexId, Kept = 550m }, new PaydayPayer { MemberId = SamId }],
+        IsShownToPayers = true,
+        Lines =
+        [
+            new PaydayAllocationLine { Id = BillsLineId, Kind = AllocationLineKind.Bills },
+            new PaydayAllocationLine
+            {
+                Id = FoodLineId, Kind = AllocationLineKind.Budget, TargetId = FoodId,
+                Destination = AllocationDestination.Account, DestinationAccountId = SaverId
+            }
+        ],
+        Payday = new AllocatedPayday
+        {
+            PayDay = new DateOnly(2026, 11, 1),
+            NextPayDay = new DateOnly(2026, 12, 1),
+            Amount = 4_450m,
+            Left = 3_050m,
+            People =
+            [
+                new PaydayPerson
+                {
+                    MemberId = AlexId, Name = "Alex", IsYou = true, Income = 3_000m, PaysIn = 2_450m, Keeps = 550m,
+                    OwnBills = 600m
+                },
+                new PaydayPerson { MemberId = SamId, Name = "Sam", Income = 2_000m, PaysIn = 2_000m }
+            ],
+            Transfers =
+            [
+                new PaydayTransfer
+                {
+                    Id = AlexId, Kind = PaydayTransferKind.PayIn, PersonName = "Alex", FromAccountName = "Current",
+                    Amount = 2_450m
+                },
+                new PaydayTransfer
+                {
+                    Id = SamId, Kind = PaydayTransferKind.PayIn, PersonName = "Sam", Amount = 2_000m, Moved = 500m
+                },
+                new PaydayTransfer
+                {
+                    Id = SaverId, Kind = PaydayTransferKind.ToAccount, ToAccountId = SaverId,
+                    ToAccountName = "Holiday saver", ToBankName = "Example Bank", Amount = 400m,
+                    For = [new PaydayTransferPart { Kind = AllocationLineKind.Budget, Name = "Food", Amount = 400m }]
+                }
+            ],
+            Lines =
+            [
+                Allocated(BillsLineId, AllocationLineKind.Bills, null, 1_000m),
+                Allocated(FoodLineId, AllocationLineKind.Budget, "Food", 400m, "Holiday saver")
             ]
         }
     };

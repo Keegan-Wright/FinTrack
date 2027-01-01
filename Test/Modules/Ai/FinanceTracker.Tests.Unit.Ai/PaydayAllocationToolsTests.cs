@@ -90,4 +90,39 @@ public class PaydayAllocationToolsTests : AiToolTestBase
 
     private void Returns(YourPaydayAllocation allocation) =>
         _paydayAllocationService.GetAllocationAsync(Arg.Any<CancellationToken>()).Returns(allocation);
+
+    [Test]
+    public async Task HouseholdsPay_SaysWhoPaysInAndWhatsStillToMove()
+    {
+        // Arrange
+        Returns(new YourPaydayAllocation
+        {
+            IsSetUp = true,
+            Basis = AllocationBasis.HouseholdPay,
+            Payday = new AllocatedPayday
+            {
+                People = [new PaydayPerson { Name = "Alex", Income = 3_000m, PaysIn = 2_450m }],
+                Transfers =
+                [
+                    new PaydayTransfer { ToAccountName = "Holiday saver", Amount = 400m, Moved = 100m },
+                    new PaydayTransfer { ToAccountName = "Joint", Progress = AllocationLineProgress.Seen }
+                ]
+            }
+        });
+
+        // Act
+        JsonElement allocation = await CallAsync("get_payday_allocation");
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(allocation.GetProperty("payingIn")[0].GetString())
+                .IsEqualTo("Alex is paid 3000 and pays in 2450");
+
+            await Assert.That(allocation.GetProperty("transfersToMake").GetArrayLength()).IsEqualTo(1);
+
+            await Assert.That(allocation.GetProperty("transfersToMake")[0].GetString())
+                .IsEqualTo("300 to Holiday saver");
+        }
+    }
 }

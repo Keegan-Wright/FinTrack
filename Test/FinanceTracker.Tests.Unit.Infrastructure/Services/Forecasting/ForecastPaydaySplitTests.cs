@@ -106,4 +106,55 @@ public class ForecastPaydaySplitTests
         Given = given,
         Progress = progress
     };
+
+    [Test]
+    public async Task Items_HouseholdPay_MovesYourShareAndBringsInTheirsAndOnlyWhatsLeftToday()
+    {
+        // Arrange, 150 of the 200 for the saver has moved
+        Guid you = Guid.NewGuid();
+        Guid mainId = Guid.NewGuid();
+
+        YourPaydayAllocation allocation = new()
+        {
+            IsSetUp = true,
+            AccountId = AccountId,
+            Basis = AllocationBasis.HouseholdPay,
+            Payday = new AllocatedPayday
+            {
+                People = [new PaydayPerson { MemberId = you, IsYou = true }],
+                Transfers =
+                [
+                    new PaydayTransfer
+                    {
+                        Id = you, Kind = PaydayTransferKind.PayIn, FromAccountId = mainId, Amount = 1_000m
+                    },
+                    new PaydayTransfer
+                    {
+                        Id = Guid.NewGuid(), Kind = PaydayTransferKind.PayIn, FromAccountId = Guid.NewGuid(),
+                        PersonName = "Sam", Amount = 800m
+                    },
+                    new PaydayTransfer
+                    {
+                        Id = SaverId, Kind = PaydayTransferKind.ToAccount, ToAccountId = SaverId, Amount = 200m,
+                        Moved = 150m
+                    }
+                ]
+            }
+        };
+
+        // Act
+        List<ForecastItem> today =
+            [.. ForecastPaydaySplit.Items(allocation, Paydays, Today).Where(static x => x.On == Today)];
+
+        List<ForecastItem> all = [.. ForecastPaydaySplit.Items(allocation, Paydays, Today)];
+
+        // Assert
+        using (Assert.Multiple())
+        {
+            await Assert.That(today.Select(static x => (x.AccountId, x.Amount, x.MovedTo))).IsEquivalentTo(
+                [(mainId, -1_000m, (Guid?)AccountId), (AccountId, 800m, null), (AccountId, -50m, SaverId)]);
+
+            await Assert.That(all.Count(static x => x.Amount == -200m)).IsEqualTo(Paydays.Length);
+        }
+    }
 }

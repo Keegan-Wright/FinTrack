@@ -24,10 +24,10 @@ public class AllocationLineDialogTests : ComponentTestBase
     {
         // Arrange
         Guid holidayId = Guid.NewGuid();
-        PaydayAllocationChoices choices = YourPaydayAllocations.Choices();
+        PaydayAllocationChoices choices = YourPaydayAllocationsTests.Choices();
 
         choices.SavingsGoals.Add(new PaydayAllocationChoice
-            { Id = holidayId, Name = "Holiday", AccountId = YourPaydayAllocations.SaverId });
+            { Id = holidayId, Name = "Holiday", AccountId = YourPaydayAllocationsTests.SaverId });
 
         await OpenAsync(null, choices);
         await ChooseAsync("What it's for", "Savings goal");
@@ -45,7 +45,7 @@ public class AllocationLineDialogTests : ComponentTestBase
             await Assert.That(line.Kind).IsEqualTo(AllocationLineKind.SavingsGoal);
             await Assert.That(line.TargetId).IsEqualTo(holidayId);
             await Assert.That(line.Destination).IsEqualTo(AllocationDestination.Account);
-            await Assert.That(line.DestinationAccountId).IsEqualTo(YourPaydayAllocations.SaverId);
+            await Assert.That(line.DestinationAccountId).IsEqualTo(YourPaydayAllocationsTests.SaverId);
             await Assert.That(line.Amount).IsEqualTo(AllocationAmount.Suggested);
         }
     }
@@ -54,7 +54,7 @@ public class AllocationLineDialogTests : ComponentTestBase
     public async Task Save_SomewhereElseWithoutAName_StaysOpenAndSaysSo()
     {
         // Arrange
-        await OpenAsync(null, YourPaydayAllocations.Choices());
+        await OpenAsync(null, YourPaydayAllocationsTests.Choices());
         await ChooseAsync("What it's for", "Somewhere else");
         Field("Amount").Input("50");
 
@@ -74,7 +74,7 @@ public class AllocationLineDialogTests : ComponentTestBase
     {
         // Arrange
         Guid pensionId = Guid.NewGuid();
-        PaydayAllocationChoices choices = YourPaydayAllocations.Choices();
+        PaydayAllocationChoices choices = YourPaydayAllocationsTests.Choices();
         choices.Assets.Add(new PaydayAllocationChoice { Id = pensionId, Name = "Pension" });
         await OpenAsync(null, choices);
         await ChooseAsync("What it's for", "Somewhere else");
@@ -101,7 +101,7 @@ public class AllocationLineDialogTests : ComponentTestBase
     public async Task SomewhereElse_NoAssets_SaysWhereToAddOne()
     {
         // Arrange
-        await OpenAsync(null, YourPaydayAllocations.Choices());
+        await OpenAsync(null, YourPaydayAllocationsTests.Choices());
 
         // Act
         await ChooseAsync("What it's for", "Somewhere else");
@@ -115,7 +115,7 @@ public class AllocationLineDialogTests : ComponentTestBase
     public async Task Destinations_LeaveOutTheAccountTheMoneyArrivesIn()
     {
         // Arrange
-        await OpenAsync(null, YourPaydayAllocations.Choices());
+        await OpenAsync(null, YourPaydayAllocationsTests.Choices());
         await ChooseAsync("Where the money goes", "Another of your accounts");
 
         // Act
@@ -138,8 +138,8 @@ public class AllocationLineDialogTests : ComponentTestBase
     public async Task Save_Existing_KeepsItsId()
     {
         // Arrange
-        PaydayAllocationLine food = YourPaydayAllocations.SetUp().Lines[1];
-        await OpenAsync(food, YourPaydayAllocations.Choices());
+        PaydayAllocationLine food = YourPaydayAllocationsTests.SetUp().Lines[1];
+        await OpenAsync(food, YourPaydayAllocationsTests.Choices());
         await ChooseAsync("How much", "A percentage");
         Field("Percentage").Input("50");
 
@@ -152,8 +152,8 @@ public class AllocationLineDialogTests : ComponentTestBase
 
         using (Assert.Multiple())
         {
-            await Assert.That(line.Id).IsEqualTo(YourPaydayAllocations.FoodLineId);
-            await Assert.That(line.TargetId).IsEqualTo(YourPaydayAllocations.FoodId);
+            await Assert.That(line.Id).IsEqualTo(YourPaydayAllocationsTests.FoodLineId);
+            await Assert.That(line.TargetId).IsEqualTo(YourPaydayAllocationsTests.FoodId);
             await Assert.That(line.Amount).IsEqualTo(AllocationAmount.Percent);
             await Assert.That(line.Value).IsEqualTo(50m);
         }
@@ -168,7 +168,7 @@ public class AllocationLineDialogTests : ComponentTestBase
         {
             { x => x.Line, line },
             { x => x.Choices, choices },
-            { x => x.AccountId, YourPaydayAllocations.AccountId },
+            { x => x.AccountId, YourPaydayAllocationsTests.AccountId },
             { x => x.AccountName, "Current account" },
             { x => x.CanTakeWhatsLeft, true }
         };
