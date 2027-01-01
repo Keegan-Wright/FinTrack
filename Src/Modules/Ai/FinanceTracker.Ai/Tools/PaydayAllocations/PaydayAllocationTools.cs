@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using FinanceTracker.Contracts.PaydayAllocations;
 using FinanceTracker.Contracts.Services;
 
@@ -61,7 +62,9 @@ public sealed class PaydayAllocationTools(IPaydayAllocationService paydayAllocat
             AmountIsExpected = payday.IsExpected,
             Left = payday.Left,
             ShortBy = PositiveOrNull(payday.ShortBy),
-            IsDone = payday.IsDone
+            IsDone = payday.IsDone,
+            PayingIn = PayingIn(payday),
+            TransfersToMake = TransfersToMake(payday)
         };
     }
 
@@ -129,8 +132,46 @@ public sealed class PaydayAllocationTools(IPaydayAllocationService paydayAllocat
         AllocationBasis.FixedAmount => "A fixed amount moved in each payday",
         AllocationBasis.AllMoneyIn => "All money in on payday",
         AllocationBasis.MovedIn => $"Money moved in from {allocation.FromAccountName}",
+        AllocationBasis.HouseholdPay => "The household's pay, paid into one shared account",
         _ => "Their pay"
     };
+
+    /// <summary>
+    /// What each person pays in, e.g. <c>Alex is paid 3000 and pays in 2450</c>, null unless it's the household's pay.
+    /// </summary>
+    /// <param name="payday">This payday.</param>
+    private static List<string>? PayingIn(AllocatedPayday payday)
+    {
+        if (payday.People.Count == 0)
+        {
+            return null;
+        }
+
+        return
+        [
+            .. payday.People.Select(static x =>
+                string.Create(CultureInfo.InvariantCulture, $"{x.Name} is paid {x.Income} and pays in {x.PaysIn}"))
+        ];
+    }
+
+    /// <summary>
+    /// The transfers still to make, e.g. <c>400 to Holiday saver</c>, null unless it's the household's pay.
+    /// </summary>
+    /// <param name="payday">This payday.</param>
+    private static List<string>? TransfersToMake(AllocatedPayday payday)
+    {
+        if (payday.People.Count == 0)
+        {
+            return null;
+        }
+
+        return
+        [
+            .. payday.Transfers.Where(static x => x.Progress == AllocationLineProgress.Waiting).Select(static x =>
+                string.Create(CultureInfo.InvariantCulture,
+                    $"{x.Amount - x.Moved} to {x.ToAccountName ?? "somewhere off FinTrack"}"))
+        ];
+    }
 
     /// <summary>
     /// The amount when it's over nothing, otherwise null so it's left out.
